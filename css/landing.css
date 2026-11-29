@@ -547,6 +547,34 @@ button:focus-visible {
   pointer-events: none;
 }
 
+/* The same grid, as points that can be moved — js/hero-dots.js swaps a canvas
+   in over the tile above and pushes the dots near the pointer out of its way.
+   The class only appears when that file decides the visit can use it: a real
+   pointer, motion allowed, canvas available. Until then, and with JS off, the
+   tile above is what shows, which is why it is still here. */
+.hero-dots {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.hero.has-hero-dots::before {
+  display: none;
+}
+
+/* Belt and braces. hero-dots.js already refuses to start under reduced
+   motion and tears itself down if the setting changes mid-visit; this means
+   that even if it somehow did not, the moving layer is hidden and the plain
+   tile comes back. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-dots {
+    display: none;
+  }
+  .hero.has-hero-dots::before {
+    display: block;
+  }
+}
+
 /* Tricolor hairline along the hero's bottom edge */
 .hero::after {
   content: "";
