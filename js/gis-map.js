@@ -268,6 +268,37 @@ const GIS_REPORT_TYPE_META = {
 };
 const GIS_REPORT_ICON_SIZE = 40;
 
+// ───────── Front-page pins ─────────
+// Which kinds of incident pin the public front-page map leaves off, as set
+// from "Pin Settings" beside Report Incident on the MIS map
+// (GET / PUT /api/gis/public-pins). null until read. Only anonymous embeds —
+// the front page and its incident form's pick map — apply it; staff maps
+// always show every pin. The server already leaves hidden kinds out of what a
+// visitor is sent; this covers a browser whose cached copy of the reports came
+// from a staff session.
+let gisPublicPinsHidden = null;
+let gisPublicPinsPromise = null;
+
+function gisLoadPublicPins(force) {
+  if (gisPublicPinsPromise && !force) return gisPublicPinsPromise;
+  if (typeof apiGet !== "function") {
+    gisPublicPinsHidden = gisPublicPinsHidden || [];
+    return Promise.resolve(gisPublicPinsHidden);
+  }
+  gisPublicPinsPromise = apiGet("/api/gis/public-pins")
+    .then((r) => {
+      gisPublicPinsHidden = r && Array.isArray(r.hidden) ? r.hidden.slice() : [];
+      return gisPublicPinsHidden;
+    })
+    .catch(() => {
+      // Unreadable: keep whatever was known, and let the next call try again.
+      gisPublicPinsPromise = null;
+      gisPublicPinsHidden = gisPublicPinsHidden || [];
+      return gisPublicPinsHidden;
+    });
+  return gisPublicPinsPromise;
+}
+
 // ───────── Report-density heat map ─────────
 // Answers "where do incidents keep happening?", which a list of pins cannot:
 // twenty pins on one corner look like twenty pins anywhere else once they
@@ -2303,6 +2334,40 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
     </div>
   `;
 
+  // "Pin Settings" — beside Report Incident on the map editor's map. It sets
+  // which kinds of incident pin the PUBLIC front-page map shows; this map and
+  // every other staff map keep showing all of them. A row per report type,
+  // shown (gold check) or hidden, saved together with one press so a change
+  // to the public site is deliberate. Only on editable maps: saving takes the
+  // same 'map_edit' row of the Role Access Matrix as drawing on the map.
+  const pinSettingsHtml = `
+    <div class="gis-elements-dropdown gis-pin-settings" data-gis-pin-settings>
+      <button type="button" class="gis-elements-btn gis-pin-settings-btn" title="Choose which incident pins the front page map shows" aria-haspopup="true">${gisIcon("toggleEye")} Pin Settings <span class="gis-pin-settings-badge" data-gis-pins-badge hidden></span><span class="gis-elements-caret">▾</span></button>
+      <div class="gis-elements-panel gis-pin-settings-panel" hidden>
+        <div class="gis-pin-settings-head">
+          <div class="gis-pin-settings-title">Front page map</div>
+          <div class="gis-pin-settings-sub">Choose which incident pins visitors see on the public map. Staff maps always show every pin.</div>
+        </div>
+        <div class="gis-pin-settings-quick">
+          <button type="button" class="gis-pin-settings-link" data-gis-pins-all>Show all</button>
+          <button type="button" class="gis-pin-settings-link" data-gis-pins-none>Hide all</button>
+        </div>
+        <div class="gis-pin-settings-list" data-gis-pins-list>
+          ${Object.entries(GIS_REPORT_TYPE_META)
+            .map(
+              ([key, m]) =>
+                `<button type="button" class="gis-filter-btn gis-layer-toggle active" data-gis-pin-type="${key}" aria-pressed="true">${gisIcon(m.icon)} ${m.label}</button>`,
+            )
+            .join("")}
+        </div>
+        <div class="gis-pin-settings-foot">
+          <span class="gis-pin-settings-status" data-gis-pins-status role="status"></span>
+          <button type="button" class="btn btn-sm btn-primary" data-gis-pins-save disabled>Save</button>
+        </div>
+      </div>
+    </div>
+  `;
+
   // Household search — looks up tagged buildings by name and pans/zooms to
   // the match. Available on every embed (not just editable ones); mounted
   // alongside the layer toggles since both live in the host's filter row.
@@ -2320,6 +2385,7 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
         ? `<button type="button" class="gis-filter-btn gis-report-incident-btn" data-gis-report-incident title="File an incident report pinned on this map">${gisIcon("siren")} Report Incident</button>`
         : ""
     }
+    ${editable ? pinSettingsHtml : ""}
   `;
 
   // Edit controls sit inline with the zoom buttons; the drawing tools live
@@ -2694,6 +2760,112 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
       }
     });
   });
+
+  // Pin Settings. Wired after the shared dropdown open/close above, so by the
+  // time this button's own listener runs the panel has already been opened
+  // (or shut) by that one.
+  const pinSettingsEl = toggleButtonsHost.querySelector("[data-gis-pin-settings]");
+  if (pinSettingsEl) wirePinSettings(pinSettingsEl);
+  // The front page's side of it: renderReports() holds the report pins back
+  // until the setting has been read, then this draws them. Asynchronous, so
+  // it lands after this function has finished building the map.
+  if (anonymous) gisLoadPublicPins().then(() => renderReports());
+
+  function wirePinSettings(el) {
+    const panel = el.querySelector(".gis-elements-panel");
+    const listEl = el.querySelector("[data-gis-pins-list]");
+    const saveBtn = el.querySelector("[data-gis-pins-save]");
+    const statusEl = el.querySelector("[data-gis-pins-status]");
+    const badgeEl = el.querySelector("[data-gis-pins-badge]");
+    const allTypes = Object.keys(GIS_REPORT_TYPE_META);
+    let saved = null; // hidden kinds as stored; null until read
+    let draft = [];
+    let saving = false;
+
+    const same = (a, b) => a.slice().sort().join() === b.slice().sort().join();
+    const dirty = () => saved !== null && !same(draft, saved);
+
+    function paint() {
+      listEl.querySelectorAll("[data-gis-pin-type]").forEach((btn) => {
+        const shown = !draft.includes(btn.getAttribute("data-gis-pin-type"));
+        btn.classList.toggle("active", shown);
+        btn.setAttribute("aria-pressed", shown ? "true" : "false");
+        btn.title = shown ? "Shown on the front page map — click to hide" : "Hidden from the front page map — click to show";
+      });
+      const shown = allTypes.length - draft.length;
+      saveBtn.disabled = saving || !dirty();
+      if (saved === null) statusEl.textContent = "Reading the current setting…";
+      else if (saving) statusEl.textContent = "Saving…";
+      else if (dirty()) statusEl.textContent = `${shown} of ${allTypes.length} kinds shown — not saved yet`;
+      else statusEl.textContent = `${shown} of ${allTypes.length} kinds shown on the front page`;
+      // The button says, without opening it, that the public map is missing
+      // something.
+      const hidden = saved ? saved.length : 0;
+      badgeEl.hidden = !hidden;
+      badgeEl.textContent = hidden ? `${hidden} hidden` : "";
+      el.classList.toggle("gis-pins-limited", !!hidden);
+    }
+
+    async function load() {
+      const hidden = await gisLoadPublicPins(true);
+      saved = hidden.slice();
+      draft = hidden.slice();
+      paint();
+    }
+
+    el.querySelector(".gis-elements-btn").addEventListener("click", () => {
+      if (panel.hidden) return;
+      // Open towards whichever side has room inside the filter row: the
+      // button wraps to wherever the row's width puts it.
+      const row = toggleButtonsHost.getBoundingClientRect();
+      const btn = el.getBoundingClientRect();
+      el.classList.toggle("gis-panel-align-end", btn.left + panel.offsetWidth > row.right);
+      // Re-read on every opening (another official may have changed it),
+      // unless there are edits here that have not been saved yet.
+      if (!dirty()) load();
+    });
+    listEl.addEventListener("click", (evt) => {
+      const btn = evt.target.closest("[data-gis-pin-type]");
+      if (!btn || saved === null) return;
+      const type = btn.getAttribute("data-gis-pin-type");
+      draft = draft.includes(type) ? draft.filter((t) => t !== type) : draft.concat(type);
+      paint();
+    });
+    el.querySelector("[data-gis-pins-all]").addEventListener("click", () => {
+      if (saved === null) return;
+      draft = [];
+      paint();
+    });
+    el.querySelector("[data-gis-pins-none]").addEventListener("click", () => {
+      if (saved === null) return;
+      draft = allTypes.slice();
+      paint();
+    });
+    saveBtn.addEventListener("click", async () => {
+      if (!dirty() || typeof apiPut !== "function") return;
+      saving = true;
+      paint();
+      try {
+        const r = await apiPut("/api/gis/public-pins", { hidden: draft });
+        saved = r && Array.isArray(r.hidden) ? r.hidden.slice() : draft.slice();
+        draft = saved.slice();
+        gisPublicPinsHidden = saved.slice();
+        gisPublicPinsPromise = Promise.resolve(gisPublicPinsHidden);
+        saving = false;
+        paint();
+        const shown = allTypes.length - saved.length;
+        if (typeof showToast === "function")
+          showToast(`Front page map updated — ${shown} of ${allTypes.length} kinds of pin shown`, gisIcon("toggleEye"));
+      } catch (err) {
+        saving = false;
+        paint();
+        statusEl.textContent = (err && err.message) || "Could not save the setting.";
+      }
+    });
+
+    paint();
+    load();
+  }
 
   // Choice dropdowns: picking an option applies the filter to every map
   // embed on the page (and syncs all matching dropdowns), then closes.
@@ -4404,6 +4576,11 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
         if (!focused && !state.showReports) return;
         // Resolved concerns drop off the map — they live on only in the history.
         if (props.resolved && !focused) return;
+        // The front page leaves off the kinds staff have hidden in Pin
+        // Settings. Until that setting has been read it draws no report pins
+        // at all, rather than flashing ones that are about to disappear.
+        if (anonymous && (gisPublicPinsHidden === null || gisPublicPinsHidden.includes(props.reportType)))
+          return;
         const [x, y] = project(...feature.geometry.coordinates);
         // Constant on-screen size (same trick as accidents), and anchored so
         // the pin's TIP — not its centre — sits on the reported location.

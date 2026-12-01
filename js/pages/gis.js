@@ -273,7 +273,19 @@ async function renderGISPage() {
             </button>
             <button type="button" class="btn btn-sm btn-outline" id="gis-ai-generate" disabled>Generate</button>
           </div>
-          <div class="gis-ai-body" id="gis-ai-body">${skeletonLines(5)}</div>
+          <!-- Two views of one briefing, one at a time: the live hazard zones
+               (SQL, straight from the map) and the case load (the AI's
+               reading of the open reports). renderGisNarrative() fills the
+               body for whichever tab is selected. -->
+          <div class="sc-tabs gis-ai-tabs" role="tablist" aria-label="AI Incident Briefing views">
+            <button type="button" class="sc-tab" role="tab" id="gis-ai-tab-hazard" data-gis-ai-tab="hazard" aria-selected="false" aria-controls="gis-ai-body" tabindex="-1">
+              <span data-gis-ai-tab-label>Hazard Zones</span><span class="sc-tab-count gis-ai-tab-count" data-gis-ai-hz-count hidden></span>
+            </button>
+            <button type="button" class="sc-tab" role="tab" id="gis-ai-tab-caseload" data-gis-ai-tab="caseload" aria-selected="false" aria-controls="gis-ai-body" tabindex="-1">
+              <span data-gis-ai-tab-label>Case Load</span>
+            </button>
+          </div>
+          <div class="gis-ai-body" id="gis-ai-body" role="tabpanel">${skeletonLines(5)}</div>
         </div>
         </div>
       </aside>
@@ -542,10 +554,11 @@ function initGisSidePanels() {
 // Both languages arrive together from one call, so switching language is a
 // field lookup — no network, no tokens.
 //
-// While a hazard zone is active the panel LEADS with it: every zone on the map,
-// every building inside it — households by name, government buildings,
-// businesses — and how many of the residents are senior citizens or PWDs
-// (GET /api/ai/map/hazards — SQL, no model). That section is live, not
+// The panel has two tabs. Hazard Zones: every zone on the map, every building
+// inside it — households by name, government buildings, businesses — and how
+// many of the residents are senior citizens or PWDs (GET /api/ai/map/hazards —
+// SQL, no model). Case Load: the AI's briefing on the open reports. While a
+// zone is active the panel opens on Hazard Zones. That view is live, not
 // generated: a zone drawn a minute ago shows at once instead of waiting for the
 // next briefing, and every figure in it, the sentence included, comes from the
 // database — never from the model's retelling of it.
@@ -566,6 +579,84 @@ const GIS_HZ_EXPANDED = new Set();
 const GIS_HZ_CARD_OPEN = new Set();
 
 const GIS_HZ_BLDGS_SHOWN = 6;
+
+// Which of the briefing's two views is showing: "hazard" (the live zones) or
+// "caseload" (the AI's reading of the open reports). null means nobody has
+// picked one this visit, and the panel leads with the hazard zones whenever
+// any are active — a zone is the one thing on this page that may mean people
+// have to leave their homes, so it must not open behind a tab. Once a tab is
+// pressed the choice holds until the page is left; a zone that turns up while
+// the case load is showing still announces itself, as the count on its tab.
+let GIS_AI_TAB = null;
+// Each view keeps its own scroll position, so flipping between them returns
+// the reader to where they were rather than to the top.
+const GIS_AI_SCROLL = { hazard: 0, caseload: 0 };
+
+function gisActiveHazardCount() {
+  const hz = GIS_HAZARDS;
+  return hz && Array.isArray(hz.zones) ? hz.zones.length : 0;
+}
+
+function gisAiActiveTab() {
+  if (GIS_AI_TAB) return GIS_AI_TAB;
+  return gisActiveHazardCount() ? "hazard" : "caseload";
+}
+
+// The tab bar: which one is pressed, the zone count on Hazard Zones, and the
+// labels in the language on screen.
+function gisSyncAiTabs(tab, fil) {
+  const labels = {
+    hazard: fil ? "Mga Hazard Zone" : "Hazard Zones",
+    caseload: fil ? "Mga Kaso" : "Case Load",
+  };
+  document.querySelectorAll("[data-gis-ai-tab]").forEach((btn) => {
+    const key = btn.getAttribute("data-gis-ai-tab");
+    const on = key === tab;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+    btn.tabIndex = on ? 0 : -1;
+    const label = btn.querySelector("[data-gis-ai-tab-label]");
+    if (label) label.textContent = labels[key];
+  });
+  const body = document.getElementById("gis-ai-body");
+  if (body) body.setAttribute("aria-labelledby", "gis-ai-tab-" + tab);
+  const count = document.querySelector("[data-gis-ai-hz-count]");
+  if (count) {
+    const n = gisActiveHazardCount();
+    count.hidden = !n;
+    count.textContent = n ? String(n) : "";
+    count.title = n
+      ? fil
+        ? `${n} aktibong hazard zone`
+        : `${n} active hazard ${n === 1 ? "zone" : "zones"}`
+      : "";
+  }
+}
+
+function gisShowAiTab(tab) {
+  if (tab !== "hazard" && tab !== "caseload") return;
+  GIS_AI_TAB = tab;
+  renderGisNarrative(GIS_NARRATIVE_BUSY);
+}
+
+// Clicks and arrow keys on the tab bar. Bound once per paint of the page.
+function initGisAiTabs() {
+  const bar = document.querySelector(".gis-ai-tabs");
+  if (!bar || bar.dataset.bound) return;
+  bar.dataset.bound = "1";
+  bar.addEventListener("click", (evt) => {
+    const btn = evt.target.closest("[data-gis-ai-tab]");
+    if (btn) gisShowAiTab(btn.getAttribute("data-gis-ai-tab"));
+  });
+  bar.addEventListener("keydown", (evt) => {
+    if (evt.key !== "ArrowLeft" && evt.key !== "ArrowRight") return;
+    evt.preventDefault();
+    const next = gisAiActiveTab() === "hazard" ? "caseload" : "hazard";
+    gisShowAiTab(next);
+    const btn = bar.querySelector(`[data-gis-ai-tab="${next}"]`);
+    if (btn) btn.focus();
+  });
+}
 
 // How often the page ASKS for a refresh. The server decides whether that
 // actually costs anything: it will not regenerate more often than
@@ -588,6 +679,11 @@ async function initGisNarrativePanel() {
     fetchGisHazards(),
   ]);
   GIS_HAZARDS = hazards;
+  // A fresh visit leads with the hazard zones again if any are active.
+  GIS_AI_TAB = null;
+  GIS_AI_SCROLL.hazard = 0;
+  GIS_AI_SCROLL.caseload = 0;
+  initGisAiTabs();
 
   // One delegated listener for everything clickable in the panel — case
   // numbers, hazard zones, the households inside them — bound once, to the one
@@ -965,23 +1061,23 @@ function gisHazardCopyLine(z, fil) {
   return `${z.label} (${z.severity}) - ${bits.join(", ")}`;
 }
 
-// What Copy puts on the clipboard: the panel as it reads — the live hazard
-// section first, then the briefing's own sections — in whichever language is
-// on screen.
-function gisNarrativeCopyText(n) {
+// What Copy puts on the clipboard: the view on screen, as it reads — the live
+// hazard zones on the Hazard Zones tab, the briefing's own sections on the Case
+// Load tab — in whichever language is on screen.
+function gisHazardCopyText() {
   const fil = window.L && L.isFilipino;
+  const hz = GIS_HAZARDS;
+  if (!hz || !Array.isArray(hz.zones) || !hz.zones.length) return "";
+  return [
+    fil ? "Mga Aktibong Hazard Zone" : "Active Hazard Zones",
+    gisHazardSummary(hz, fil),
+    ...hz.zones.map((z) => "- " + gisHazardCopyLine(z, fil)),
+  ].join("\n");
+}
+
+function gisNarrativeCopyText(n) {
   const { secs } = gisNarrativeParts(n);
   const blocks = [];
-  const hz = GIS_HAZARDS;
-  if (hz && Array.isArray(hz.zones) && hz.zones.length) {
-    blocks.push(
-      [
-        fil ? "Mga Aktibong Hazard Zone" : "Active Hazard Zones",
-        gisHazardSummary(hz, fil),
-        ...hz.zones.map((z) => "- " + gisHazardCopyLine(z, fil)),
-      ].join("\n")
-    );
-  }
   if (secs) {
     secs.forEach((sec) => {
       const lines = [String(sec.heading || "").trim()];
@@ -1066,21 +1162,62 @@ function renderGisNarrative(loading) {
   if (!body) return;
 
   const fil = window.L && L.isFilipino;
+  const tab = gisAiActiveTab();
+  gisSyncAiTabs(tab, fil);
+  if (btn && !btn.disabled && GIS_NARRATIVE) btn.textContent = fil ? "I-refresh" : "Regenerate";
 
-  // A re-render — a hazard refresh, a language switch — keeps the reader's
-  // place in the panel instead of throwing them back to the top.
+  // A re-render — a hazard refresh, a language switch, a tab flip — keeps the
+  // reader's place in each view instead of throwing them back to the top. The
+  // body remembers which view it last drew, so the position is filed under
+  // the right one.
   const oldProse = body.querySelector(".gis-ai-prose");
-  const scrollTop = oldProse ? oldProse.scrollTop : 0;
+  if (oldProse && body.dataset.tab) GIS_AI_SCROLL[body.dataset.tab] = oldProse.scrollTop;
+  body.dataset.tab = tab;
+  const scrollTop = GIS_AI_SCROLL[tab] || 0;
   const keepPlace = () => {
     const prose = body.querySelector(".gis-ai-prose");
     if (prose && scrollTop) prose.scrollTop = scrollTop;
   };
 
+  // ── Hazard Zones view ──
+  // Live, not generated: it reads the same whatever the briefing is doing, so
+  // a regeneration in progress never blanks it.
+  if (tab === "hazard") {
+    const hazardHtml = gisHazardSectionHtml(fil);
+    if (!hazardHtml) {
+      const unreadable = GIS_HAZARDS === null;
+      body.innerHTML = `
+        <div class="gis-ai-placeholder gis-ai-placeholder-hazard">
+          ${gisIcon(unreadable ? "warningTriangle" : "check")}
+          <div>${
+            unreadable
+              ? fil
+                ? "Hindi mabasa ang mga hazard zone ngayon. Susubukan ulit mamaya."
+                : "The hazard zones could not be read right now. The panel will try again shortly."
+              : fil
+                ? "Walang aktibong hazard zone. Kapag may minarkahan sa mapa, lalabas dito ang bawat gusali at residente sa loob nito."
+                : "No active hazard zones. When one is marked on the map, every building and resident inside it shows here."
+          }</div>
+        </div>`;
+      return;
+    }
+    body.innerHTML = `
+      <div class="gis-ai-report">
+        <div class="gis-ai-prose">${hazardHtml}</div>
+        <div class="gis-ai-actions">
+          <span class="gis-ai-stamp" title="${
+            fil ? "Mga bilang mula mismo sa mapa — hindi gawa ng AI" : "Figures straight from the map — not AI-generated"
+          }">${fil ? "Live mula sa mapa" : "Live from the map"}</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="copyGisNarrative(this, 'hazard')">${fil ? "Kopyahin" : "Copy"}</button>
+        </div>
+      </div>`;
+    keepPlace();
+    return;
+  }
+
+  // ── Case Load view ──
   const n = loading ? null : GIS_NARRATIVE;
   const parts = gisNarrativeParts(n);
-  // The live hazard section leads EVERY state of the panel — while a briefing
-  // generates, and when there is no briefing at all.
-  const hazardHtml = gisHazardSectionHtml(fil);
 
   if (loading) {
     // Regeneration takes several seconds — the model thinks before it writes.
@@ -1092,7 +1229,6 @@ function renderGisNarrative(loading) {
           fil ? "Bumubuo ng ulat…" : "Generating briefing…"
         }</div>
         <div class="gis-ai-prose">
-          ${hazardHtml}
           ${[1, 2, 3, 4]
             .map(
               (i) => `
@@ -1115,16 +1251,11 @@ function renderGisNarrative(loading) {
     const none = fil
       ? "Wala pang ulat. Pindutin ang Generate para tingnan kung aling mga reklamo ang dapat unahin at alin ang matagal nang hindi naaaksyunan."
       : "No briefing yet. Use Generate to see which reports need attention first and which have gone unresolved.";
-    const placeholder = `
+    body.innerHTML = `
       <div class="gis-ai-placeholder">
         ${gisIcon("layers")}
         <div>${btn && btn.disabled ? off : none}</div>
       </div>`;
-    // With zones active, the placeholder sits under them in the same scroll.
-    body.innerHTML = hazardHtml
-      ? `<div class="gis-ai-report"><div class="gis-ai-prose">${hazardHtml}${placeholder}</div></div>`
-      : placeholder;
-    keepPlace();
     return;
   }
 
@@ -1191,7 +1322,7 @@ function renderGisNarrative(loading) {
   body.innerHTML = `
     <div class="gis-ai-report">
       ${fallbackNote}
-      <div class="gis-ai-prose">${hazardHtml}${paras}</div>
+      <div class="gis-ai-prose">${paras}</div>
       <div class="gis-ai-disclaimer">
         ${
           fil
@@ -1201,10 +1332,9 @@ function renderGisNarrative(loading) {
       </div>
       <div class="gis-ai-actions">
         <span class="gis-ai-stamp">${gisPageEscapeHtml(when)} · ${gisPageEscapeHtml(n.model || "")}</span>
-        <button type="button" class="btn btn-sm btn-outline" onclick="copyGisNarrative(this)">${fil ? "Kopyahin" : "Copy"}</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="copyGisNarrative(this, 'caseload')">${fil ? "Kopyahin" : "Copy"}</button>
       </div>
     </div>`;
-  if (btn && !btn.disabled) btn.textContent = fil ? "I-refresh" : "Regenerate";
   // Clicks — case numbers, zones, households — are delegated from #gis-ai-body
   // (onGisAiBodyClick), bound once in initGisNarrativePanel.
   keepPlace();
@@ -1236,6 +1366,8 @@ async function generateGisNarrative(force) {
   const btn = document.getElementById("gis-ai-generate");
   if (btn) btn.disabled = true;
   GIS_NARRATIVE_BUSY = true;
+  // Generate writes the case load, so that is the view to watch it arrive in.
+  GIS_AI_TAB = "caseload";
   renderGisNarrative(true);
   try {
     GIS_NARRATIVE = await apiPost("/api/ai/map/narrative", {
@@ -1269,17 +1401,32 @@ async function generateGisNarrative(force) {
     renderGisNarrative();
     showToast(err.message || "Could not generate the narrative", gisIcon("warningTriangle"));
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) {
+      btn.disabled = false;
+      if (GIS_NARRATIVE) btn.textContent = window.L && L.isFilipino ? "I-refresh" : "Regenerate";
+    }
   }
 }
 
-// Copies whichever language is on screen — copying English while reading
-// Filipino would be a small but confusing betrayal.
-function copyGisNarrative(btn) {
-  if (!GIS_NARRATIVE) return;
+// Copies the view on screen, in whichever language is on screen — copying
+// English while reading Filipino would be a small but confusing betrayal.
+function copyGisNarrative(btn, which) {
   const fil = window.L && L.isFilipino;
-  navigator.clipboard.writeText(gisNarrativeCopyText(GIS_NARRATIVE)).then(
-    () => showToast(fil ? "Nakopya ang ulat" : "Briefing copied", gisIcon("layers")),
+  const hazard = which === "hazard";
+  const text = hazard ? gisHazardCopyText() : GIS_NARRATIVE ? gisNarrativeCopyText(GIS_NARRATIVE) : "";
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(
+    () =>
+      showToast(
+        hazard
+          ? fil
+            ? "Nakopya ang mga hazard zone"
+            : "Hazard zones copied"
+          : fil
+            ? "Nakopya ang ulat"
+            : "Briefing copied",
+        gisIcon("layers")
+      ),
     () => showToast(fil ? "Hindi makopya" : "Could not copy", gisIcon("warningTriangle"))
   );
 }

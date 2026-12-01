@@ -1682,6 +1682,111 @@
   background: rgba(185, 28, 28, 0.08);
   border-color: #b91c1c;
 }
+/* "Pin Settings" — right of Report Incident on the map editor's map. Sets
+   which kinds of incident pin the public front-page map shows. The panel
+   opens leftwards from the button's right edge, since the button sits at the
+   end of the row. */
+.gis-pin-settings .gis-elements-panel {
+  width: 290px;
+  max-width: calc(100vw - 32px);
+  gap: 8px;
+  padding: 12px;
+}
+/* Opens leftwards instead when there is no room to its right — the button
+   is the last thing on the row, so where it lands depends on the width.
+   wirePinSettings() in js/gis-map.js measures and sets the class. */
+.gis-pin-settings.gis-panel-align-end .gis-elements-panel {
+  left: auto;
+  right: 0;
+}
+.gis-pin-settings-badge {
+  padding: 1px 7px;
+  border-radius: 100px;
+  background: rgba(234, 88, 12, 0.12);
+  color: #c2410c;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.gis-pin-settings-badge[hidden] {
+  display: none;
+}
+.gis-pins-limited .gis-pin-settings-btn {
+  border-color: rgba(234, 88, 12, 0.45);
+}
+.gis-pin-settings-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gis-ink);
+}
+.gis-pin-settings-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.gis-pin-settings-quick {
+  display: flex;
+  gap: 12px;
+}
+.gis-pin-settings-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-brand, var(--navy));
+  cursor: pointer;
+}
+.gis-pin-settings-link:hover {
+  text-decoration: underline;
+}
+.gis-pin-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+/* A hidden kind reads as switched off — faded icon, and the word "Hidden"
+   where a shown kind has its check — while its name stays readable. */
+.gis-pin-settings-list .gis-filter-btn:not(.active) .gis-icon {
+  opacity: 0.45;
+}
+.gis-pin-settings-list .gis-filter-btn:not(.active)::after {
+  content: "Hidden";
+  margin-left: auto;
+  padding-left: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #c2410c;
+}
+[data-theme="dark"] .gis-pin-settings-list .gis-filter-btn:not(.active)::after {
+  color: #fdba74;
+}
+.gis-pin-settings-list .gis-filter-btn .gis-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.gis-pin-settings-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.gis-pin-settings-status {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+[data-theme="dark"] .gis-pin-settings-badge {
+  color: #fdba74;
+}
 /* Interactive report cards must accept the cursor — unlike the read-only
    hover popup, which is pointer-events:none so it can follow the mouse. */
 .gis-popup-hoverable {
@@ -2741,6 +2846,61 @@ html:not(.has-motion) .gis-side-panel.is-collapsed > :not(.card-header) {
    "Figures used" block is the digest it was given, kept visible so any
    sentence can be checked against its source numbers.
    ═══════════════════════════════════════════════════ */
+
+/* The briefing's two views — Hazard Zones and Case Load — as the MIS's usual
+   pill tabs (.sc-tabs in system.css), stretched to the panel's width so each
+   half is an easy target in a ~230px column. */
+.gis-ai-tabs {
+  flex: none;
+  margin-bottom: var(--space-3);
+  /* mobile.css gives .sc-tabs a sideways scroll, which would clip the count
+     bubble below; two short tabs never need it. */
+  overflow: visible;
+}
+/* Sized by their labels rather than split 50/50: "Hazard Zones" is the longer
+   of the two. The column is only ~180px inside at common laptop widths, which
+   both labels fill between them — hence the count sits on the tab's corner
+   below rather than beside the label. */
+.gis-ai-tabs .sc-tab {
+  position: relative;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  padding: 6px 7px;
+  font-size: var(--text-xs);
+}
+.gis-ai-tabs .sc-tab > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gis-ai-tabs .sc-tab:focus-visible {
+  outline: 2px solid var(--focus-ring, #7c3aed);
+  outline-offset: 1px;
+}
+/* An active zone's count is a hazard-orange bubble on the tab's corner,
+   whichever tab is open, so a zone drawn while the case load is showing
+   still catches the eye. */
+.gis-ai-tabs .gis-ai-tab-count,
+.gis-ai-tabs .sc-tab.is-active .gis-ai-tab-count {
+  position: absolute;
+  top: -6px;
+  right: -3px;
+  min-width: 17px;
+  padding: 1px 5px;
+  line-height: 15px;
+  text-align: center;
+  background: #ea580c;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface, #fff);
+  pointer-events: none;
+}
+.gis-ai-tab-count[hidden] {
+  display: none;
+}
+.gis-ai-placeholder-hazard {
+  background: rgba(21, 128, 61, 0.05);
+  border-color: rgba(21, 128, 61, 0.25);
+}
 
 .gis-ai-body {
   flex: 1;
