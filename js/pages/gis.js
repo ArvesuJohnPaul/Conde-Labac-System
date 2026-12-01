@@ -1318,10 +1318,20 @@ function renderGisNarrative(loading) {
             : "AI is busy right now — showing the last briefing."
         }</div>`
       : "";
+  // The figures have moved since this briefing was written, and the server is
+  // holding off rewriting it (it does so at most every six hours on its own).
+  // The reader is told, so an old briefing is never read as today's.
+  const staleNote = n.stale
+    ? `<div class="ai-fallback-note ai-stale-note">${
+        fil
+          ? `Nagbago ang mga datos mula nang isulat ang ulat na ito (${gisPageEscapeHtml(when)}). Pindutin ang Generate para sa bago.`
+          : `The figures have changed since this briefing was written (${gisPageEscapeHtml(when)}). Press Generate for an up-to-date one.`
+      }</div>`
+    : "";
 
   body.innerHTML = `
     <div class="gis-ai-report">
-      ${fallbackNote}
+      ${fallbackNote}${staleNote}
       <div class="gis-ai-prose">${paras}</div>
       <div class="gis-ai-disclaimer">
         ${

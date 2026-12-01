@@ -79,11 +79,11 @@ async function auditClearLogs(actor) {
   let result;
   try {
     result = await apiPost("/api/audit/clear", {
-      account_id: a.accountId || null,
-      actor_name: a.name || null,
-      actor_role: a.role || null,
+      password: a.password || "",
     });
   } catch (e) {
+    // Refused (a wrong password) is not the same as unreachable: say why.
+    if (e && e.status >= 400 && e.status < 500) return { error: e.message };
     return null; // nothing was cleared — leave the local copy alone too
   }
 

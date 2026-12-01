@@ -1512,6 +1512,20 @@ textarea.form-control {
   color: var(--text-muted);
 }
 
+/* The figures moved after this briefing was written. Amber, not grey: unlike
+   the figures-only note, this one asks the reader to do something. */
+.ai-stale-note {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--text);
+}
+/* "Written <time> · <model>" under the dashboard briefing's columns. */
+.ai-summary-stamp {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ai-spinner,
   .ai-skel {

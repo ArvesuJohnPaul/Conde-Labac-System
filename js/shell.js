@@ -834,12 +834,40 @@ function renderAiSummary(message, loading) {
   // limited, or no key) and rendered the SQL figures instead. Say so plainly —
   // the numbers are still real, only the phrasing and the recommendations are
   // missing, and a reader must not mistake one for the other.
+  //
+  // Degraded is different: the model was busy, so the server handed back the
+  // LAST briefing it wrote — real prose, only older — and it says so.
+  const when = AI_SUMMARY.created_at ? new Date(AI_SUMMARY.created_at).toLocaleString() : "";
   const note =
-    AI_SUMMARY.fallback || AI_SUMMARY.degraded
+    (AI_SUMMARY.fallback
       ? `<div class="ai-fallback-note">${
           fil
             ? "Hindi available ang AI — mga datos lamang ang ipinapakita."
             : "AI unavailable — showing figures only."
+        }</div>`
+      : AI_SUMMARY.degraded
+        ? `<div class="ai-fallback-note">${
+            fil
+              ? "Abala ang AI ngayon — ang huling buod ang ipinapakita."
+              : "AI is busy right now — showing the last briefing."
+          }</div>`
+        : "") +
+    // The figures moved after this was written, and the server is waiting
+    // out its six-hour interval before rewriting it. Say so, with the time,
+    // so an older briefing is never read as today's.
+    (AI_SUMMARY.stale && when
+      ? `<div class="ai-fallback-note ai-stale-note">${
+          fil
+            ? `Nagbago ang mga datos mula nang isulat ang buod na ito (${aiEscape(when)}). Pindutin ang Generate para sa bago.`
+            : `The figures have changed since this briefing was written (${aiEscape(when)}). Press Generate for an up-to-date one.`
+        }</div>`
+      : "");
+  // When it was written and by which model, under the strip — the same stamp
+  // the map briefing carries.
+  const stamp =
+    when && !AI_SUMMARY.fallback
+      ? `<div class="ai-summary-stamp">${fil ? "Isinulat" : "Written"} ${aiEscape(when)}${
+          AI_SUMMARY.model ? " · " + aiEscape(AI_SUMMARY.model) : ""
         }</div>`
       : "";
   el.innerHTML =
@@ -857,7 +885,8 @@ function renderAiSummary(message, loading) {
         ${items ? `<ul class="ai-summary-list">${items}</ul>` : ""}
       </section>`;
       })
-      .join("");
+      .join("") +
+    stamp;
 }
 
 // Auto-load on entering the dashboard: paint the stored briefing first (free,

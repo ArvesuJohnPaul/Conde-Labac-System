@@ -126,6 +126,7 @@ function uiDialog(opts) {
             ? `<div class="confirm-field">
                  <label class="form-label" for="ui-dialog-input">${esc(o.field.label || "Value")}</label>
                  <input class="form-control" id="ui-dialog-input" autocomplete="off"
+                        type="${o.field.type === "password" ? "password" : "text"}"
                         placeholder="${esc(o.field.placeholder || "")}"
                         value="${esc(o.field.value || "")}" />
                  ${o.field.hint ? `<p class="confirm-hint">${esc(o.field.hint)}</p>` : ""}

@@ -15,6 +15,9 @@ const AUDIT_CATEGORY_META = {
   auth: { label: "Login & Accounts", badge: "badge-gray" },
   archive: { label: "Archive", badge: "badge-gray" },
   settings: { label: "Site Settings", badge: "badge-info" },
+  // Staff opening an uploaded ID, selfie or supporting document (file-views.js
+  // on the server), so "who has looked at this file" can be filtered for.
+  privacy: { label: "File Views", badge: "badge-warning" },
   system: { label: "System", badge: "badge-gray" },
 };
 
@@ -439,6 +442,15 @@ function exportAuditCsv() {
   document.body.removeChild(link);
   URL.revokeObjectURL(link.href);
   showToast(`Exported ${filtered.length} log entries`, "<i data-icon=download></i>");
+  // An export is a copy of the trail leaving the system, so it goes in the
+  // trail too: who, how many entries, which range.
+  if (typeof logAudit === "function")
+    logAudit(
+      "AUDIT_EXPORT",
+      `Exported ${filtered.length} audit log entries (${span.replace("_to_", " to ")}) as CSV`,
+      "info",
+      "system",
+    );
 }
 
 async function clearAuditTrail() {
@@ -475,6 +487,18 @@ async function clearAuditTrail() {
   });
   if (!ok) return;
 
+  // The server asks for the Administrator's password again before it clears
+  // (routes/audit.js): a session left signed in on the hall's computer is not
+  // enough to wipe the record of what was done on it.
+  const password = await uiPrompt({
+    title: "Confirm with your password",
+    message: "Enter your password to clear the audit log.",
+    icon: "lock",
+    field: { label: "Password", type: "password" },
+    confirmLabel: "Clear Logs",
+  });
+  if (!password) return;
+
   const session = getSession() || {};
   // The server writes the AUDIT_CLEAR marker itself, inside the same
   // transaction as the delete — logging one from here too would double it,
@@ -483,7 +507,12 @@ async function clearAuditTrail() {
     accountId: session.account_id || null,
     name: session.displayName || session.user || null,
     role: session.role || null,
+    password,
   });
+  if (result && result.error) {
+    showToast(result.error, "<i data-icon=lock></i>");
+    return;
+  }
   if (!result) {
     showToast(
       "Could not reach the server — nothing was cleared.",
