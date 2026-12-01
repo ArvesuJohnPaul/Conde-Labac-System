@@ -497,6 +497,20 @@ async function submitIncidentReport() {
       serverCaseNo = res.case_no;
       serverId = res.id;
     } catch (err) {
+      // The server answered and refused — a pin outside the barangay, a
+      // field it would not take. Keeping a local copy would tell the resident
+      // the report was filed when it was not, so say why and leave the form
+      // open with everything they typed still in it.
+      if (err && err.status >= 400 && err.status < 500) {
+        if (err.code === "pin_outside") {
+          incidentPickPoint = null;
+          const ps = document.getElementById("inc-pick-status");
+          if (ps) ps.classList.remove("picked");
+          return incidentPinError(err.message);
+        }
+        if (typeof showToast === "function") showToast(err.message, "<i data-icon=lock></i>");
+        return;
+      }
       console.warn("[incident] API filing failed, keeping local copy:", err.message);
     }
   }
@@ -508,6 +522,7 @@ async function submitIncidentReport() {
   // DROPPED" rather than sending anyone here.
   const BARANGAY_CENTROID = [121.110793, 13.736541];
   const record = gisAddCommunityReport(incidentPickPoint || BARANGAY_CENTROID, {
+    noPin: !incidentPickPoint,
     reportType: type,
     // The incident type doubles as the pin/feed headline; the narration is the
     // detail body. (The combined form has no separate title field.)

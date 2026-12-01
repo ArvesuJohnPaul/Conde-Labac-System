@@ -306,7 +306,12 @@ async function apiRequest(method, path, body, retried) {
     // the question that was asked, not news about the session.
     if (res.status === 401 && code === "session_expired" && token)
       apiSessionExpired(token);
-    throw new Error(msg);
+    // The status and code ride along so a caller can tell "the server said
+    // no, and why" (a 400 to show the person) from "the server was not there".
+    const err = new Error(msg);
+    err.status = res.status;
+    err.code = code;
+    throw err;
   }
   if (res.status === 204) return null;
   const text = await res.text();

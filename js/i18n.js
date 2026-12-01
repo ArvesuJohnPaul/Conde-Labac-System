@@ -555,6 +555,10 @@
       "You are not inside Barangay Conde Labak.",
       "Wala kayo sa loob ng Barangay Conde Labak.",
     ],
+    locateRough: [
+      "Pinned, but your phone only knows your location to within about {m} m. Tap the exact spot if the pin is wrong.",
+      "Naka-pin na, pero tantiya lamang ng inyong telepono ang lokasyon, hanggang mga {m} m ang layo. I-tap ang eksaktong lugar kung mali ang pin.",
+    ],
     locateNoSupport: [
       "This browser cannot share your location. Tap the spot on the map instead.",
       "Hindi maibabahagi ng browser na ito ang inyong lokasyon. I-tap na lang ang bahagi ng mapa.",

@@ -13,6 +13,9 @@ const GIS_DATA_PREFIX = location.pathname.includes("/pages/") ? "../data/" : "da
 // GitHub Pages demo with the tunnel down).
 const GIS_BOUNDARY_URL =
   window.GIS_BOUNDARY_URL_OVERRIDE || GIS_DATA_PREFIX + "conde-labak-boundary.geojson";
+// A "Use my location" fix less precise than this (the browser's own accuracy
+// radius, in metres) is still pinned, but the reporter is told to check it.
+const GIS_LOCATE_ROUGH_M = 50;
 const GIS_BUILDINGS_URL =
   window.GIS_BUILDINGS_URL_OVERRIDE || GIS_DATA_PREFIX + "conde-labak-buildings.geojson";
 const GIS_ROADS_URL =
@@ -1518,6 +1521,10 @@ function gisReportFromIncident(row) {
     id: row.id,
     caseNo: row.case_no,
     point: [Number(row.lng), Number(row.lat)],
+    // Filed without a pin. Its point is the barangay centroid the server
+    // stores as a placeholder, not where anything happened, so it stays in the
+    // feed and the blotter but is never drawn on the map (gisAllReportFeatures).
+    noPin: row.pinned === false,
     reportType: row.report_type,
     title: row.title || GIS_REPORT_TYPE_META[row.report_type]?.label || "Incident",
     comment: row.narration || "",
@@ -1603,7 +1610,9 @@ function gisAllCommunityReports() {
   return gisLoadJSON(GIS_COMMUNITY_REPORTS_KEY, []);
 }
 function gisAllReportFeatures() {
-  return gisAllCommunityReports().map((r) => ({
+  return gisAllCommunityReports()
+    .filter((r) => !r.noPin)
+    .map((r) => ({
     type: "Feature",
     properties: {
       id: r.id,
@@ -1650,6 +1659,7 @@ function gisAddCommunityReport(point, data) {
     // row, and the Blotter page all agree.
     caseNo: data.caseNo || gisNextCaseNo(list),
     point,
+    noPin: !!data.noPin,
     reportType: data.reportType,
     title: data.title,
     comment: data.comment || "",
@@ -1696,7 +1706,20 @@ function gisAddCommunityReport(point, data) {
           if (inst && typeof inst.refreshAll === "function") inst.refreshAll();
         });
       })
-      .catch(() => {});
+      .catch((err) => {
+        // Refused, not unreachable — most likely a pin outside the barangay
+        // (routes/incidents.js checks every pin). Take the optimistic pin back
+        // off the map and say why, rather than leave a report that was never
+        // filed looking as if it had been.
+        if (!(err && err.status >= 400 && err.status < 500)) return;
+        gisReportsCache = gisAllCommunityReports().filter((r) => r !== record);
+        gisSaveReportsCache();
+        if (typeof renderReportFeed === "function") renderReportFeed();
+        Object.values(gisInstances).forEach((inst) => {
+          if (inst && typeof inst.refreshAll === "function") inst.refreshAll();
+        });
+        if (typeof showToast === "function") showToast(err.message, "<i data-icon=lock></i>");
+      });
   }
   if (typeof logAudit === "function")
     logAudit(
@@ -4865,7 +4888,11 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
         });
       navigator.geolocation.getCurrentPosition(
         function (pos) {
-          resolve({ ok: true, point: [pos.coords.longitude, pos.coords.latitude] });
+          resolve({
+            ok: true,
+            point: [pos.coords.longitude, pos.coords.latitude],
+            accuracy: Number(pos.coords.accuracy) || null,
+          });
         },
         function (err) {
           // The failures a person can actually do something about, each said
@@ -4923,7 +4950,19 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
         state.pickPoint = got.point;
         renderReports();
         if (state.pickCallback) state.pickCallback(got.point);
-        sayLocate(gisSay("locatePinned", "Pinned where you are."), false);
+        // A phone indoors or on Wi-Fi location can be off by hundreds of
+        // metres and still report a fix. Past GIS_LOCATE_ROUGH_M the pin is
+        // kept but the reporter is told how rough it is, so they can tap the
+        // real spot instead of trusting a pin that only looks exact.
+        if (got.accuracy && got.accuracy > GIS_LOCATE_ROUGH_M)
+          sayLocate(
+            gisSay(
+              "locateRough",
+              "Pinned, but your phone only knows your location to within about {m} m. Tap the exact spot if the pin is wrong."
+            ).replace("{m}", String(Math.round(got.accuracy))),
+            true
+          );
+        else sayLocate(gisSay("locatePinned", "Pinned where you are."), false);
       } else {
         sayLocate(null);
       }

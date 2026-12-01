@@ -44,7 +44,7 @@ function renderAnalytics() {
     <div class="kpi-grid">
       <div class="kpi-card success"><div class="kpi-label">Registered Residents</div><div class="kpi-value" id="an-residents">—</div><div class="kpi-trend">Active records</div></div>
       <div class="kpi-card info"><div class="kpi-label">Certificate Efficiency</div><div class="kpi-value" id="an-cert-eff">—</div><div class="kpi-trend">Released out of all requests</div></div>
-      <div class="kpi-card"><div class="kpi-label">Incident Resolution Rate</div><div class="kpi-value" id="an-inc-res">—</div><div class="kpi-trend">Resolved or dismissed</div></div>
+      <div class="kpi-card"><div class="kpi-label">Case Closure Rate</div><div class="kpi-value" id="an-inc-res">—</div><div class="kpi-trend" id="an-inc-res-split">Resolved or dismissed</div></div>
       <div class="kpi-card warning"><div class="kpi-label">Average Satisfaction Score</div><div class="kpi-value" id="an-sat">—</div><div class="kpi-trend">From citizen feedback</div></div>
     </div>
     <div class="grid-2">
@@ -422,7 +422,13 @@ async function loadAnalytics() {
   };
   setText("an-residents", (d.residents ?? 0).toLocaleString());
   setText("an-cert-eff", `${d.cert_efficiency ?? 0}%`);
-  setText("an-inc-res", `${d.incident_resolution_rate ?? 0}%`);
+  // Closed = resolved + dismissed, and the card says which is which: a
+  // dismissed report is closed, not solved (routes/stats.js).
+  setText("an-inc-res", `${d.incident_closure_rate ?? 0}%`);
+  setText(
+    "an-inc-res-split",
+    `${d.incident_resolution_rate ?? 0}% resolved · ${d.incident_dismissal_rate ?? 0}% dismissed`
+  );
   setText("an-sat", d.satisfaction_avg != null ? `${d.satisfaction_avg}/5` : "N/A");
 
   buildAnalyticsCharts(d);
