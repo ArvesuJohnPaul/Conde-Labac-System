@@ -2199,11 +2199,6 @@ body.drawer-open {
   color: #fff;
 }
 
-.archive-status {
-  color: var(--success);
-  font-weight: var(--weight-semibold);
-}
-
 /* ═══════════════════════════════════════════════════
    15 · EMPTY & LOADING STATES
 
@@ -3480,6 +3475,11 @@ body.drawer-open {
   display: flex;
   flex-shrink: 0;
   gap: var(--space-1);
+}
+
+/* The backups taken, under the "last backup" line on the Archive page. */
+.backup-list {
+  margin-top: var(--space-2);
 }
 
 /* Permanent delete sat in the row looking exactly like Restore beside it.

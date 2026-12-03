@@ -2,13 +2,15 @@
 // certificate request, blotter report, feedback entry, announcement, or
 // official now snapshots it to the shared `archive` table (see the server's
 // archive-service.js) instead of destroying it, so it can be restored here.
-// Deleted GIS map buildings keep their own section further down.
+// Deleted GIS map buildings keep their own section further down, and the
+// database backup (routes/backup.js) is the last card.
 window.CURRENT_PAGE = "archive";
 
 function renderPage() {
   renderArchive();
   loadDeletedRecords();
   syncArchivedBuildingsFromServer();
+  loadBackupStatus();
 }
 
 // ── Deleted records (residents / certificates / blotter / feedback / site) ────
@@ -210,7 +212,7 @@ async function purgeDeletedRecord(archiveId) {
 // ── Page scaffold ─────────────────────────────────────────────────────────────
 function renderArchive() {
   setContent(`
-    <div class="page-header"><h2 class="page-title">Archive</h2><p class="page-desc">Deleted records — restore them, or let them expire</p></div>
+    <div class="page-header"><h2 class="page-title">Archive</h2><p class="page-desc">Deleted records to restore, and backups of the whole database</p></div>
 
     <div class="card">
       <div class="card-header">
@@ -229,49 +231,193 @@ function renderArchive() {
       <div id="archived-buildings-list">${renderArchivedBuildingsList()}</div>
     </div>
 
-    <div class="card">
+    <div class="card" id="backup-card">
       <div class="card-header">
-        <div class="card-title">Backup Archives</div>
-        <button class="btn btn-sm btn-gold" onclick="startManualBackup()"><i data-icon=database></i> Manual Backup</button>
+        <div class="card-title">Database Backup</div>
+        <span id="backup-action"></span>
       </div>
-      ${[
-        ["<i data-icon=database></i>", "backup_2025-05-02_02-00.zip", "98.4 MB · Today, 02:00 AM", "Verified"],
-        ["<i data-icon=database></i>", "backup_2025-05-01_02-00.zip", "97.1 MB · Yesterday, 02:00 AM", "Verified"],
-        ["<i data-icon=archive></i>", "archive_Q1-2025_full.zip", "1.2 GB · Apr 1, 2025 · Quarterly", "Verified"],
-      ]
-        .map(([icon, name, info, status]) => `
-        <div class="archive-card">
-          <div class="archive-icon">${icon}</div>
-          <div class="archive-meta">
-            <div class="archive-name">${name}</div>
-            <div class="archive-info">${info} · <span class="archive-status">${status}</span></div>
-          </div>
-          <div class="archive-actions">
-            <button class="btn btn-sm btn-outline" onclick="restoreBackupArchive('${name}')">Restore</button>
-            <button class="btn btn-sm btn-outline" onclick="downloadBackupArchive('${name}')"><i data-icon=download></i></button>
-          </div>
-        </div>`)
-        .join("")}
+      <p class="modal-help-text">A backup is one file holding every record in the system — residents, households, certificates, reports, feedback, the map and the accounts. Take one at least <strong>once a week</strong>, and keep it off this computer: on a USB drive kept in the barangay hall, for example, with BitLocker or a password on it.</p>
+      <div id="backup-status">${skeletonRows(2)}</div>
     </div>
   `);
 }
 
-function startManualBackup() {
-  if (typeof logAudit === "function")
-    logAudit("ARCHIVE_BACKUP", "Manual backup started from Archive module", "info", "archive");
-  showToast("Backup started...", "<i data-icon=database></i>");
+// ── Database backup ───────────────────────────────────────────────────────────
+// This card used to be a picture of one: three files typed into the page,
+// dated 2025, whose buttons showed a message and wrote "Manual backup started"
+// to the audit log. Nothing was ever copied. The download below is the real
+// thing (server: routes/backup.js, backup-service.js), and the dates shown
+// are read from backup_log, which the server writes only once a whole file
+// has gone out.
+let backupState = null;
+
+function backupSize(bytes) {
+  const n = Number(bytes) || 0;
+  return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 }
 
-function restoreBackupArchive(name) {
-  if (typeof logAudit === "function")
-    logAudit("ARCHIVE_RESTORE", `Restore initiated from backup ${name}`, "warning", "archive");
-  showToast("Restore initiated", "<i data-icon=refresh></i>");
+function backupWhen(at) {
+  return new Date(at).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
-function downloadBackupArchive(name) {
-  if (typeof logAudit === "function")
-    logAudit("ARCHIVE_DOWNLOAD", `Backup ${name} downloaded`, "info", "archive");
-  showToast("Downloading...", "<i data-icon=download></i>");
+async function loadBackupStatus() {
+  const box = document.getElementById("backup-status");
+  if (!box) return;
+  try {
+    backupState = await apiGet("/api/backup/status");
+  } catch (e) {
+    box.innerHTML = `<div class="resident-empty">Could not read the backup record (${archiveEscapeHtml(e.message)}).</div>`;
+    return;
+  }
+  renderBackupStatus();
+}
+
+function renderBackupStatus() {
+  const box = document.getElementById("backup-status");
+  const action = document.getElementById("backup-action");
+  const s = backupState;
+  if (!box || !s) return;
+  if (action)
+    action.innerHTML = s.can_download
+      ? `<button class="btn btn-sm btn-gold" id="backup-download-btn" onclick="downloadDatabaseBackup(this)"><i data-icon=download></i> Download Backup</button>`
+      : "";
+
+  // How long since the last one, said as a deadline when it is overdue —
+  // the only line on this card that changes without anybody touching it.
+  let tone, text;
+  if (!s.last) {
+    tone = "due";
+    text = "No backup has been taken yet.";
+  } else if (s.overdue) {
+    tone = "due";
+    text = `The last backup was ${s.days_since} days ago — take one now.`;
+  } else {
+    tone = "ok";
+    text =
+      s.days_since === 0
+        ? "Last backup taken today."
+        : `Last backup taken ${s.days_since} day${s.days_since === 1 ? "" : "s"} ago. The next is due in ${s.warn_after_days - s.days_since} day${s.warn_after_days - s.days_since === 1 ? "" : "s"}.`;
+  }
+  const rows = (s.recent || [])
+    .map(
+      (b) => `
+        <div class="archive-card">
+          <div class="archive-icon"><i data-icon="database"></i></div>
+          <div class="archive-meta">
+            <div class="archive-name">${archiveEscapeHtml(b.file_name)}</div>
+            <div class="archive-info">${[
+              backupWhen(b.taken_at),
+              b.taken_by ? "by " + b.taken_by : "",
+              backupSize(b.bytes),
+              `${Number(b.row_count).toLocaleString()} records`,
+            ]
+              .filter(Boolean)
+              .map(archiveEscapeHtml)
+              .join(" · ")}</div>
+          </div>
+        </div>`
+    )
+    .join("");
+  box.innerHTML = `
+    <div class="archive-timer archive-timer-${tone}" id="backup-due">
+      <i data-icon="${tone === "ok" ? "check-circle" : "triangle-alert"}"></i> ${archiveEscapeHtml(text)}
+    </div>
+    ${rows ? `<div class="backup-list">${rows}</div>` : ""}
+    <p class="modal-help-text">${
+      s.can_download
+        ? "The file holds every resident's personal data and every account's password, scrambled. Never send it by chat or email. Downloading one is written to the Audit Log."
+        : "Only an Admin can download a backup."
+    } Putting a backup back replaces every record with the file's; whoever maintains the server does it with <code>npm run db:restore</code> (DEPLOY.md, Backups).</p>`;
+  if (typeof hydrateIcons === "function") hydrateIcons(document.getElementById("backup-card"));
+}
+
+// The file ends with a checksum of everything above it. Checked here, before
+// anything is saved: a download cut off halfway still "succeeds" as far as
+// the browser is concerned, and a half file found on the day it is needed is
+// worse than no file.
+async function verifyBackupFile(buf) {
+  const bytes = new Uint8Array(buf);
+  const tail = new TextDecoder().decode(bytes.subarray(Math.max(0, bytes.length - 200)));
+  const m = tail.match(/\n-- sha256: ([0-9a-f]{64})\n$/);
+  if (!m) throw new Error("the file arrived incomplete. Try again.");
+  if (window.crypto && crypto.subtle) {
+    const body = bytes.subarray(0, bytes.length - (m[0].length - 1));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
+    const hex = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex !== m[1]) throw new Error("the file arrived damaged — its checksum does not match. Try again.");
+  }
+  return m[1];
+}
+
+async function downloadDatabaseBackup(btn) {
+  const ok = await uiConfirm({
+    tone: "accent", // nothing is lost by saying yes — not the red delete dialog
+    icon: "database",
+    title: "Download a backup of the whole database?",
+    message:
+      "The file holds every record in the system, including residents' personal data. Save it somewhere only the barangay can open.",
+    notes: [
+      { icon: "lock", text: "Keep it on an encrypted drive. Never send it by chat or email." },
+      { icon: "clipboard", text: "The download is recorded in the Audit Log under your name." },
+    ],
+    confirmLabel: "Download Backup",
+    confirmIcon: "download",
+  });
+  if (!ok) return;
+  const label = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = "<i data-icon=refresh></i> Preparing…";
+    if (typeof hydrateIcons === "function") hydrateIcons(btn);
+  }
+  try {
+    // Fetched by hand rather than through apiGet: the answer is a file, not
+    // JSON. The session token goes in the header, so a plain link could not
+    // carry it.
+    if (typeof apiServerReady === "function") await apiServerReady();
+    const res = await fetch((window.API_BASE || "") + "/api/backup/download", {
+      headers: { Authorization: "Bearer " + apiToken(), "ngrok-skip-browser-warning": "true" },
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      let msg = res.status + " " + res.statusText;
+      try {
+        const j = await res.json();
+        if (j && j.error) msg = j.error;
+      } catch (_) {}
+      throw new Error(msg);
+    }
+    const buf = await res.arrayBuffer();
+    await verifyBackupFile(buf);
+    const named = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "");
+    const name = named ? named[1] : "conde-labak-backup.sql";
+    const url = URL.createObjectURL(new Blob([buf], { type: "application/sql" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast(`Backup saved: ${name} (${backupSize(buf.byteLength)}). Move it to the backup drive.`, "<i data-icon=download></i>");
+  } catch (e) {
+    showToast("Backup failed: " + e.message, "<i data-icon=triangle-alert></i>");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = label;
+      if (typeof hydrateIcons === "function") hydrateIcons(btn);
+    }
+    // The server writes its record once the last byte has gone; give it a
+    // moment before reading it back.
+    setTimeout(loadBackupStatus, 800);
+  }
 }
 
 function archiveEscapeHtml(str) {
