@@ -333,7 +333,7 @@ function renderBackupStatus() {
       s.can_download
         ? "The file holds every resident's personal data and every account's password, scrambled. Never send it by chat or email. Downloading one is written to the Audit Log."
         : "Only an Admin can download a backup."
-    } Putting a backup back replaces every record with the file's; whoever maintains the server does it with <code>npm run db:restore</code> (DEPLOY.md, Backups).</p>`;
+    } Putting a backup back replaces every record with the file's, except that the Audit Log keeps its newer entries. It is not done from this page: whoever maintains the server runs <code>npm run db:restore</code> with the database's administrator account (DEPLOY.md, Backups).</p>`;
   if (typeof hydrateIcons === "function") hydrateIcons(document.getElementById("backup-card"));
 }
 
