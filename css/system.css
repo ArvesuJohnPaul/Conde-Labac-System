@@ -4129,6 +4129,33 @@ body.drawer-open {
   box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.18);
 }
 
+/* The password box and its show/hide button (js/password-reveal.js). The gap
+   below moves from the box to the wrapper, so the button centres on the box
+   alone; the colours are the dark card's, not the light form's. */
+.login-pass-field {
+  margin-bottom: var(--space-5);
+}
+
+.login-pass-field .login-input {
+  margin-bottom: 0;
+  padding-right: 48px;
+}
+
+.login-pass-field .cp-eye {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.login-pass-field .cp-eye:hover,
+.login-pass-field .cp-eye:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.login-pass-field .cp-eye:focus-visible {
+  outline: 2px solid var(--gold-600);
+  outline-offset: 1px;
+}
+
 .login-error {
   min-height: 18px;
   margin: 6px 0;

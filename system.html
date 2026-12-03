@@ -65,6 +65,7 @@
       <script src="js/sms-settings.js"></script>
     <script src="js/sms-alerts.js"></script>
       <script src="js/change-password.js"></script>
+      <script src="js/password-reveal.js"></script>
     <script src="js/audit-log.js"></script>
   </head>
   <body>
@@ -91,12 +92,17 @@
         />
 
         <label class="login-label">Password</label>
-        <input
-          class="login-input"
-          type="password"
-          id="login-pass"
-          placeholder="••••••••"
-        />
+        <div class="cp-field login-pass-field">
+          <input
+            class="login-input"
+            type="password"
+            id="login-pass"
+            autocomplete="current-password"
+            placeholder="••••••••"
+          />
+          <button type="button" class="cp-eye" data-reveal="login-pass"
+                  aria-pressed="false" aria-label="Show password" title="Show password"><i data-icon=eye></i></button>
+        </div>
 
         <div id="login-error" class="login-error"></div>
 

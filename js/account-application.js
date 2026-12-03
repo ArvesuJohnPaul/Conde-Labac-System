@@ -144,7 +144,10 @@
             <div class="modal-help-text">You will sign in with this email.</div></div>
           <div class="form-row">
             <div class="form-group"><label class="form-label" for="aa-pass">Password</label>
-              <input class="form-control" type="password" id="aa-pass" autocomplete="new-password" required placeholder="At least 8 characters" /></div>
+              <div class="cp-field">
+                <input class="form-control" type="password" id="aa-pass" autocomplete="new-password" required placeholder="At least 8 characters" />
+                <button type="button" class="cp-eye" data-reveal="aa-pass,aa-pass2" aria-pressed="false" aria-label="Show password" title="Show password"><i data-icon=eye></i></button>
+              </div></div>
             <div class="form-group"><label class="form-label" for="aa-pass2">Confirm Password</label>
               <input class="form-control" type="password" id="aa-pass2" autocomplete="new-password" required placeholder="Re-enter password" /></div>
           </div>
