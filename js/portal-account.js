@@ -689,6 +689,9 @@
         type: type,
         applicant_name: lname + ", " + fname,
         purpose: extras || null,
+        // Sent on its own as well as in the purpose line, so the server can
+        // refuse a day that has already gone (routes/certificates.js).
+        pickup_date: val("cert-pickup") || null,
         form_fields: Object.keys(blanks).length ? blanks : null,
         resident_id: s?.resident_id || null,
         account_id: s?.account_id || null,
