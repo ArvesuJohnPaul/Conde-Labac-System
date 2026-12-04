@@ -2589,6 +2589,7 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
       </div>` : ""}
       ${drawPanelHtml}
     </div>
+    <div class="gis-attribution">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
   `;
 
   // Anonymous embeds drop the household-classification filter and the
