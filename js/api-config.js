@@ -1,12 +1,22 @@
 // Resolves WHERE the API lives, once, before any other script runs.
 //
-// ► SET THIS to your permanent ngrok (or Cloudflare) domain once you have it.
-//   Then GitHub Pages "just works" with no ?api= parameter, forever.
-//   Leave "" if you only run locally. Example:
-//     var PERMANENT_API_BASE = "https://conde-labak-8842.ngrok-free.app";
-var PERMANENT_API_BASE = "https://conde-labak.onrender.com";
+// The system lives on the barangay's own server at condelabak.cloud (Hostinger
+// VPS since 2026-12-04): pages and API on one origin. The old GitHub Pages copy
+// only sends visitors there — see OLD_HOME below.
+var PERMANENT_API_BASE = "https://condelabak.cloud";
+var OLD_HOME = { host: "arvesujohnpaul.github.io", path: "/Conde-Labac-System" };
 
-// Resolution priority — on a HOSTED page (GitHub Pages, the tunnel, Railway):
+// The old address keeps working as a doorway: same page, same ?query and
+// #hash, on the new domain. replace() keeps the old URL out of the Back
+// history. Nothing else on the page runs first, because this file loads first.
+if (location.hostname === OLD_HOME.host) {
+  var rest = location.pathname.indexOf(OLD_HOME.path) === 0
+    ? location.pathname.slice(OLD_HOME.path.length)
+    : location.pathname;
+  location.replace("https://condelabak.cloud" + (rest || "/") + location.search + location.hash);
+}
+
+// Resolution priority — on any other HOSTED page:
 //   1. PERMANENT_API_BASE above, and nothing else.
 //
 // On a page opened from localhost (development):
@@ -25,6 +35,16 @@ var PERMANENT_API_BASE = "https://conde-labak.onrender.com";
   var KEY = "condeApiBase";
   var host = location.hostname;
   var isLocal = host === "localhost" || host === "127.0.0.1" || host === "";
+  // On the barangay's own server the pages and the API share one origin, so
+  // a relative "/api/..." path is right and nothing needs waking.
+  var isOwnServer = host === "condelabak.cloud" || host === "www.condelabak.cloud";
+  if (isOwnServer) {
+    try {
+      localStorage.removeItem(KEY);
+    } catch (e) {}
+    window.API_BASE = "";
+    return;
+  }
   if (!isLocal) {
     try {
       localStorage.removeItem(KEY);

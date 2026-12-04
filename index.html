@@ -30,19 +30,20 @@
                font-src 'self' data: https://fonts.gstatic.com;
                img-src 'self' data: blob:;
                media-src 'self';
-               connect-src 'self' https://conde-labak.onrender.com;
+               connect-src 'self';
                object-src 'none';
                base-uri 'self';
                form-action 'self'"
     />
     <!-- What search results and shared-link previews (Messenger, Facebook)
-         show. og:image has to be a full address; the github.io one keeps
-         working after a custom domain is added, since GitHub redirects it. -->
+         show. og:image has to be a full address. The canonical link tells
+         search engines the real address now that the github.io copy redirects. -->
     <meta name="description" content="Online portal of Barangay Conde Labak, Batangas City. Request barangay certificates, report incidents, and see announcements, officials and hotlines." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="C.A.R.E.S. | Barangay Conde Labak, Batangas City" />
     <meta property="og:description" content="Request barangay certificates, report incidents, and see announcements, officials and hotlines." />
-    <meta property="og:image" content="https://arvesujohnpaul.github.io/Conde-Labac-System/img/brgy-hall.jpg" />
+    <meta property="og:image" content="https://condelabak.cloud/img/brgy-hall.jpg" />
+    <link rel="canonical" href="https://condelabak.cloud/" />
     <title>C.A.R.E.S. | Barangay Conde Labak, Batangas City</title>
     <meta name="theme-color" content="#091228" />
     <link rel="icon" type="image/x-icon" href="img/conde_labak_icon.ico" />
