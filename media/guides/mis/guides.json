@@ -303,11 +303,11 @@
     {
       "id": "admin",
       "title": "Administration",
-      "subtitle": "Accounts and roles, the audit trail, every text the system sent, and restoring deleted records.",
+      "subtitle": "Accounts and roles, the audit trail, every text the system sent, restoring deleted records, and backing up the database.",
       "icon": "shield",
       "file": "mis/10-admin.mp4",
       "poster": "mis/10-admin.jpg",
-      "duration": 52.6,
+      "duration": 66.1,
       "steps": [
         {
           "t": 6,
@@ -322,12 +322,16 @@
           "label": "See who did what in the Audit Logs"
         },
         {
-          "t": 29.6,
+          "t": 29.9,
           "label": "Check every text in the SMS Log"
         },
         {
-          "t": 37.7,
+          "t": 38,
           "label": "Restore a deleted record from the Archive"
+        },
+        {
+          "t": 46.2,
+          "label": "Take a backup of the whole database"
         }
       ]
     }
