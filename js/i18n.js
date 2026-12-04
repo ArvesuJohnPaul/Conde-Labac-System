@@ -437,8 +437,8 @@
     ],
     certSubmit: ["Submit Request", "Ipasa ang Hiling"],
     phCertSearch: [
-      "Type to search, or click to see the list",
-      "Mag-type para maghanap, o i-click para makita ang listahan",
+      "Search or choose a certificate",
+      "Hanapin o piliin ang sertipiko",
     ],
     phCertPurpose: [
       "e.g. For employment purposes, scholarship application, etc.",

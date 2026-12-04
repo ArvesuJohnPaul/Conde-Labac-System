@@ -455,15 +455,21 @@
 
   /* Form fields. A field under 44px is hard to tap, and anything under 16px
      of text makes iOS Safari zoom the page in on focus and leave it there —
-     which is its own kind of "the layout broke". */
+     which is its own kind of "the layout broke". The .form-control forms are
+     listed too: shared.css sets .form-control to 13px, which outranks a bare
+     `select` or `textarea`, so the resident forms' dropdowns and long text
+     boxes stayed at 13px while the inputs beside them were 16px. */
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
   select,
-  textarea {
+  select.form-control,
+  textarea,
+  textarea.form-control {
     min-height: 44px;
     font-size: max(16px, var(--text-base));
   }
 
-  textarea {
+  textarea,
+  textarea.form-control {
     min-height: 88px;
   }
 }
