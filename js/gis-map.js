@@ -32,17 +32,12 @@ const GIS_VEGETATION_URL =
 // server serves the site, so a relative /api path works in local dev).
 async function gisFetchBaseLayer(apiName, staticUrl, label) {
   try {
-    // Waits, like every js/api.js request, for a sleeping server to wake.
-    if (typeof apiServerReady === "function") await apiServerReady();
     // The base layers are public, but this is the one API call that does not
     // go through js/api.js — so it carries the session token itself, where
     // there is one, and no request leaves a signed-in page anonymously.
     const token = typeof apiToken === "function" ? apiToken() : "";
     const res = await fetch((window.API_BASE || "") + "/api/gis/layers/" + apiName, {
-      headers: {
-        "ngrok-skip-browser-warning": "true",
-        ...(token ? { Authorization: "Bearer " + token } : {}),
-      },
+      headers: token ? { Authorization: "Bearer " + token } : {},
     });
     if (res.ok) {
       const fc = await res.json();

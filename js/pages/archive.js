@@ -380,9 +380,8 @@ async function downloadDatabaseBackup(btn) {
     // Fetched by hand rather than through apiGet: the answer is a file, not
     // JSON. The session token goes in the header, so a plain link could not
     // carry it.
-    if (typeof apiServerReady === "function") await apiServerReady();
     const res = await fetch((window.API_BASE || "") + "/api/backup/download", {
-      headers: { Authorization: "Bearer " + apiToken(), "ngrok-skip-browser-warning": "true" },
+      headers: { Authorization: "Bearer " + apiToken() },
       cache: "no-store",
     });
     if (!res.ok) {

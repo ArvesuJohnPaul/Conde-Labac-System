@@ -548,8 +548,9 @@
   }
 
   // ── One press, one request ───────────────────────────────────────────
-  // Filing is a POST, and a POST to Render that has been asleep can take the
-  // better part of a minute. Nothing on the form said so: the button stayed
+  // Filing is a POST, and on a slow connection a POST can take many seconds
+  // (on the old Render host, a sleeping server took the better part of a
+  // minute). Nothing on the form said so: the button stayed
   // lit and lettered "Submit Request", and the boxes still held everything
   // typed into them. So the natural thing to do — press it again — filed the
   // same request a second time, and the resident found two of their

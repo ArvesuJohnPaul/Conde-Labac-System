@@ -46,7 +46,40 @@
     <link rel="canonical" href="https://condelabak.cloud/" />
     <title>C.A.R.E.S. | Barangay Conde Labak, Batangas City</title>
     <meta name="theme-color" content="#091228" />
+    <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png" />
     <link rel="icon" type="image/x-icon" href="img/conde_labak_icon.ico" />
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+    <!-- Google shows a favicon only if it is a multiple of 48px square, so the
+         256px .ico alone was ignored (a globe showed instead); the 192/48 PNGs
+         above are for it. This block names the site in results ("Barangay
+         Conde Labak" rather than the bare domain) and gives its logo. Data
+         only: the browser never runs it, so the CSP does not apply. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Barangay Conde Labak",
+            "alternateName": ["Conde Labak", "C.A.R.E.S. Conde Labak"],
+            "url": "https://condelabak.cloud/"
+          },
+          {
+            "@type": "GovernmentOrganization",
+            "name": "Barangay Conde Labak",
+            "url": "https://condelabak.cloud/",
+            "logo": "https://condelabak.cloud/img/seal-256.png",
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Batangas City",
+              "addressRegion": "Batangas",
+              "addressCountry": "PH"
+            }
+          }
+        ]
+      }
+    </script>
 
     <!-- Un-deferred and first, on purpose:
          · `js` unlocks the scroll-reveal start states in landing.css. Without
