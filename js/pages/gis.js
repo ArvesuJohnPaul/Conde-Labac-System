@@ -936,6 +936,7 @@ function gisHazardCardHtml(z, fil) {
             ? "Hindi makuha kung sino ang nasa loob — wala sa database ang hangganan ng barangay."
             : "Coverage unavailable — the barangay boundary is missing from the database."
         }</div>
+        ${gisHzByHtml(z, fil)}
       </article>`;
   }
 
@@ -1031,8 +1032,54 @@ function gisHazardCardHtml(z, fil) {
                 fil ? "Walang gusali sa loob ng zone na ito." : "No mapped buildings inside this zone."
               }</div>`
         }
+        ${gisHzByHtml(z, fil)}
       </div>
     </article>`;
+}
+
+// Who marked the zone and who last re-rated it, for the zone's card. The same
+// two facts the map's own popup shows (hazardByHtml() in js/gis-map.js) and for
+// the same reason — the severity this panel sorts everything by is somebody's
+// judgement, so the card names them. GET /api/ai/map/hazards is staff-only, so
+// this never reaches a visitor.
+//
+// A zone drawn before authorship was recorded has a date and no name, said in
+// those words. The edit line shows only once a zone has really been edited.
+function gisHzByHtml(z, fil) {
+  const esc = gisPageEscapeHtml;
+  const when = (v) =>
+    typeof gisWhen === "function" ? gisWhen(v) : v ? new Date(v).toLocaleString() : "";
+  const marked = when(z.created_at);
+  const edited = when(z.updated_at);
+  if (!marked && !edited) return "";
+  // Who on one line, when on the next — the panel is narrow, and the map's
+  // popup splits them for the same reason (hazardByHtml in js/gis-map.js).
+  const line = (who, when) =>
+    `<div class="gis-by-line"><span>${who}</span><time>${esc(when)}</time></div>`;
+  const lines = [];
+  if (marked)
+    lines.push(
+      line(
+        z.created_by
+          ? `${fil ? "Minarkahan ni" : "Marked by"} ${esc(z.created_by)}`
+          : fil
+            ? "Minarkahan — walang nakatalang may-akda"
+            : "Marked — author not recorded",
+        marked,
+      ),
+    );
+  if (edited)
+    lines.push(
+      line(
+        z.updated_by
+          ? `${fil ? "Huling binago ni" : "Last edited by"} ${esc(z.updated_by)}`
+          : fil
+            ? "Huling binago"
+            : "Last edited",
+        edited,
+      ),
+    );
+  return `<div class="gis-hz-by">${lines.join("")}</div>`;
 }
 
 function gisHzMoreLabel(expanded, hidden, fil) {

@@ -698,6 +698,34 @@ function gisMigrateLocalId(storeKey, oldId, newId, kind) {
   });
 }
 
+// Writes server-decided fields onto an entry already in a store — authorship,
+// in practice. Needed because the store is saved before the request goes out:
+// by the time the reply comes back the list this function's caller was holding
+// is stale, so it re-reads rather than writing through an old reference.
+//
+// Silently does nothing when the entry has gone (deleted while the request was
+// in flight), which is the wanted behaviour, not a swallowed error.
+function gisStampFeature(storeKey, id, fields) {
+  const list = gisLoadJSON(storeKey, []);
+  const entry = list.find((x) => String(x.id) === String(id));
+  if (!entry) return false;
+  Object.assign(entry, fields);
+  gisSaveJSON(storeKey, list);
+  return true;
+}
+
+// "4 Dec 2026, 8:44 AM", in the reader's own locale and time zone — the same
+// shape the community-report card's timestamp uses. Returns "" for a missing or
+// unparseable value so a caller can test the result instead of printing
+// "Invalid Date" on the map.
+function gisWhen(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  return isNaN(d.getTime())
+    ? ""
+    : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
 // Mirrors a new map feature (road / vegetation / construction / hazard /
 // accident) into the DB, then swaps the temp id for the server's.
 //
@@ -708,7 +736,23 @@ function gisMigrateLocalId(storeKey, oldId, newId, kind) {
 function gisPushFeature(storeKey, localId, type, coordinates, properties) {
   if (typeof apiPost !== "function") return;
   return apiPost("/api/gis/features", { type, coordinates, properties })
-    .then((res) => gisMigrateLocalId(storeKey, localId, res.id, "feature"))
+    .then((res) => {
+      // Authorship is decided by the server from the session — the browser
+      // never sends it and so has nothing to show until the reply arrives.
+      // Stamped BEFORE the id swap, under the id the entry still has: the
+      // swap ends by refreshing every open map, and this has to be in the
+      // store by then or a zone sits anonymous until the next redraw.
+      //
+      // One limit worth knowing: a feature drawn with no connection is held
+      // in localStorage and pushed by whichever session next syncs, so it is
+      // credited to THAT account. Usually the same person at the same desk,
+      // but not necessarily — the server can only record who sent it.
+      gisStampFeature(storeKey, localId, {
+        createdBy: res.createdBy || "",
+        createdAt: res.createdAt || null,
+      });
+      gisMigrateLocalId(storeKey, localId, res.id, "feature");
+    })
     .catch(() => {});
 }
 
@@ -911,7 +955,11 @@ async function gisSyncMapState() {
     );
     gisSyncFeatureList(
       GIS_HAZARD_ZONES_KEY, "hazard", f.hazard,
-      (x) => ({ id: x.id, point: x.coordinates, radius: x.radius || GIS_HAZARD_PING_RADIUS, hazardType: x.hazardType || "other", severity: x.severity || "", notes: x.notes || "" }),
+      // createdBy/updatedBy arrive only for staff (routes/gis.js GET /state
+      // leaves them out for the public map), and this replaces the whole
+      // store on every sync — so signing out takes the names back out of the
+      // browser rather than leaving them cached in it.
+      (x) => ({ id: x.id, point: x.coordinates, radius: x.radius || GIS_HAZARD_PING_RADIUS, hazardType: x.hazardType || "other", severity: x.severity || "", notes: x.notes || "", createdBy: x.createdBy || "", createdAt: x.createdAt || null, updatedBy: x.updatedBy || "", updatedAt: x.updatedAt || null }),
       (e) => [e.point, { hazardType: e.hazardType || "other", severity: e.severity || "", notes: e.notes || "", radius: e.radius || GIS_HAZARD_PING_RADIUS }],
     );
     gisSyncFeatureList(
@@ -1400,6 +1448,12 @@ function gisAllHazardFeatures() {
       severity: h.severity,
       notes: h.notes,
       radius: h.radius || GIS_HAZARD_PING_RADIUS,
+      // Who marked the zone and who last changed it, for the popup. Empty on
+      // a visitor's map, which is never sent them.
+      createdBy: h.createdBy || "",
+      createdAt: h.createdAt || null,
+      updatedBy: h.updatedBy || "",
+      updatedAt: h.updatedAt || null,
     },
     geometry: { type: "Point", coordinates: h.point },
   }));
@@ -1439,7 +1493,25 @@ function gisUpdateHazard(id, hazardType, severity, notes) {
         notes: notes || "",
         radius: h.radius || GIS_HAZARD_PING_RADIUS,
       }),
-    ).then(gisNotifyExposureChanged);
+    ).then((res) => {
+      // Who the edit is now credited to, from the server rather than from
+      // this browser's idea of who it is signed in as — the stored row is the
+      // record, and the popup should show the record.
+      //
+      // `changed: false` is a Save that altered nothing (opened, read, saved):
+      // the server deliberately stamps nobody for that, so neither does this.
+      // Re-rendering here because the form's own renderHazards() has already
+      // run by the time this reply lands.
+      if (res && res.changed &&
+          gisStampFeature(GIS_HAZARD_ZONES_KEY, id, {
+            updatedBy: res.updatedBy || "",
+            updatedAt: res.updatedAt || null,
+          }))
+        Object.values(gisInstances).forEach((inst) => {
+          if (inst && typeof inst.refreshAll === "function") inst.refreshAll();
+        });
+      gisNotifyExposureChanged();
+    });
     if (typeof logAudit === "function")
       logAudit(
         "MAP_HAZARD_EDIT",
@@ -4251,12 +4323,67 @@ function gisCreateMap(container, geojson, layers, project, maxZoom, opts) {
   }
 
   // ───────── Hazard zones (custom only) ─────────
+
+  // Who decided there is a hazard here, and when.
+  //
+  // A zone is a judgement, not a measurement: someone looked at a place and
+  // called it a high-severity flood risk, and the briefing panel then ranks
+  // the barangay's whole caseload by that call. So the zone says whose call it
+  // is and how old it is — a "critical" marked eight months ago and a
+  // "critical" marked this morning are not the same claim about the ground.
+  //
+  // STAFF ONLY, and not by checking anything here: the server sends these
+  // fields to staff and omits them for everyone else, so on a visitor's map
+  // there is nothing to render and this returns "". Which staff member drew a
+  // circle is internal — the warning is public, the roster is not.
+  //
+  // The edit line appears only once a zone has actually been edited
+  // (updatedAt is null until then) and is deliberately NOT folded into the
+  // first line: the person who created the zone and the person who last
+  // re-rated it are both worth naming, and replacing one with the other would
+  // credit the current severity to whoever happened to draw the circle.
+  function hazardByHtml(props) {
+    const marked = gisWhen(props.createdAt);
+    const edited = gisWhen(props.updatedAt);
+    if (!marked && !edited) return "";
+    // Who on one line, when on the next. Run together they overflow the
+    // popup's 240px and wrap in the middle of a name, so "Marked by Liza
+    // Bautista · Dec 7, 2026, 11:12 AM" breaks after "Dec 7," and the name
+    // itself can land across two lines. Split, every wrap is a deliberate one.
+    const line = (who, when) =>
+      `<div class="gis-by-line"><span>${who}</span><time>${escapeHtml(when)}</time></div>`;
+    const lines = [];
+    if (marked)
+      lines.push(
+        line(
+          props.createdBy
+            ? `Marked by ${escapeHtml(props.createdBy)}`
+            : // A zone from before authorship was recorded has a real time and
+              // no name. Said plainly, because a bare "Marked 11 Sep 2026"
+              // reads as though the name were being withheld.
+              "Marked — author not recorded",
+          marked,
+        ),
+      );
+    if (edited)
+      lines.push(
+        line(
+          props.updatedBy
+            ? `Last edited by ${escapeHtml(props.updatedBy)}`
+            : "Last edited",
+          edited,
+        ),
+      );
+    return `<div class="gis-popup-by">${lines.join("")}</div>`;
+  }
+
   function hazardInfoHtml(props) {
     const meta = GIS_HAZARD_TYPE_META[props.hazardType] || { label: props.hazardType, icon: "warningTriangle" };
     return `
       <div class="gis-popup-title">${gisIcon(meta.icon)} ${escapeHtml(meta.label)}</div>
       <div class="gis-popup-cat">Severity: ${escapeHtml(props.severity || "medium")}</div>
       ${props.notes ? `<div class="gis-popup-notes">${escapeHtml(props.notes)}</div>` : ""}
+      ${hazardByHtml(props)}
     `;
   }
 

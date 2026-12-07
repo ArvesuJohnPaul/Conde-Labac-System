@@ -1263,6 +1263,30 @@
   color: var(--text-secondary);
   line-height: 1.4;
 }
+/* Who marked a hazard zone and who last changed it (hazardByHtml() in
+   js/gis-map.js). Set off by a rule and the smallest readable size: it is the
+   provenance of what is above it, not part of the warning itself. Staff only —
+   a visitor's map is never sent these, so the block is simply absent. */
+.gis-popup-by {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-muted, #64748b);
+}
+/* Shared by the popup and the briefing panel's zone card: who on one line,
+   when on the next, the time dimmer than the name. Both are narrow enough
+   that running the two together wraps in the middle of somebody's name. */
+.gis-by-line + .gis-by-line {
+  margin-top: 4px;
+}
+.gis-by-line time {
+  display: block;
+  opacity: 0.8;
+  /* The name may wrap; the timestamp is one unbreakable thing. */
+  white-space: nowrap;
+}
 .gis-popup-delete {
   margin-top: 8px;
   width: 100%;
@@ -3381,6 +3405,17 @@ html:not(.has-motion) .gis-side-panel.is-collapsed > :not(.card-header) {
   margin-top: 7px;
   font-size: 11px;
   font-style: italic;
+  color: var(--text-muted);
+}
+/* Who marked the zone and who last changed it (gisHzByHtml() in
+   js/pages/gis.js). Last in the fold and set off by a rule: it is where the
+   card's figures came from, not one of them. */
+.gis-hz-by {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 /* The dark reds and ambers above are set for a light panel; on the dark one
