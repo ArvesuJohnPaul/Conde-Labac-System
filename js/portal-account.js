@@ -136,7 +136,7 @@
       ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cert-type-list"' +
       ' aria-label="Certificate type" autocomplete="off" spellcheck="false" maxlength="120"' +
       (CERT_TYPE_OPTIONS.length
-        ? ' data-i18n-placeholder="phCertSearch" placeholder="Type to search, or click to see the list" />'
+        ? ' data-i18n-placeholder="phCertSearch" placeholder="Search or choose a certificate" />'
         : ` placeholder="${esc(loading)}" disabled />`) +
       '<ul class="cert-combo-list" id="cert-type-list" role="listbox" aria-label="Certificates" hidden></ul>' +
       '<select id="cert-type-select" hidden tabindex="-1" aria-hidden="true" onchange="certTypeChanged(this)"' +
@@ -690,6 +690,9 @@
         type: type,
         applicant_name: lname + ", " + fname,
         purpose: extras || null,
+        // Sent on its own as well as in the purpose line, so the server can
+        // refuse a day that has already gone (routes/certificates.js).
+        pickup_date: val("cert-pickup") || null,
         form_fields: Object.keys(blanks).length ? blanks : null,
         resident_id: s?.resident_id || null,
         account_id: s?.account_id || null,
