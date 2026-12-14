@@ -3709,6 +3709,44 @@ html:not(.is-visitor) .services-footnote {
   gap: var(--space-5);
 }
 
+/* ── The officials carousel ────────────────────────────────────────────
+   How many officials are on screen at once. js/officials-carousel.js reads
+   this rather than keeping its own copy of the breakpoints below, so the
+   number of cards it slides past always matches the number the grid shows.
+   The same value sizes each card when the row is rotating. */
+.officials-viewport {
+  --officials-visible: 3;
+}
+
+/* Only when the script has decided there is something to rotate. Without it
+   — three officials or fewer, or a visitor who asked for reduced motion —
+   the grid above is untouched. */
+.officials-viewport.is-carousel {
+  overflow: hidden;
+  /* The cards lift and cast a shadow on hover, and overflow: hidden would
+     shave both off. Pay for the room, then take it back. */
+  padding: 12px 0;
+  margin: -12px 0;
+}
+
+.officials-viewport.is-carousel .officials-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  /* The script sets the transition with its own duration; this is only the
+     resting state. */
+  will-change: transform;
+}
+
+.officials-viewport.is-carousel .official-card {
+  flex: 0 0
+    calc(
+      (100% - (var(--officials-visible) - 1) * var(--space-5)) /
+        var(--officials-visible)
+    );
+  /* A tall name must not stretch the row's other cards into odd heights. */
+  align-self: stretch;
+}
+
 .official-card {
   position: relative;
   overflow: hidden;
@@ -4232,6 +4270,10 @@ html {
     grid-template-columns: 1fr 1fr;
   }
 
+  .officials-viewport {
+    --officials-visible: 2;
+  }
+
   .announcements-grid .announcement-card:first-child .announcement-title {
     font-size: 1.3rem;
   }
@@ -4290,6 +4332,10 @@ html {
   .announcements-grid,
   .footer-grid {
     grid-template-columns: 1fr;
+  }
+
+  .officials-viewport {
+    --officials-visible: 1;
   }
 
   .announcements-grid .announcement-card:first-child {

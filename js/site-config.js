@@ -187,10 +187,12 @@
   }
 
   // ── Landing page renderers ─────────────────────────────────
+  // Returns the fetch's promise: index.html starts the officials carousel on
+  // it, because a carousel cannot measure cards that have not been drawn yet.
   function renderOfficials(containerId) {
     var grid = document.getElementById(containerId);
-    if (!grid) return;
-    fetchOfficials().then(function (officials) {
+    if (!grid) return Promise.resolve(0);
+    return fetchOfficials().then(function (officials) {
       grid.innerHTML = officials
         .map(function (o) {
           return (
@@ -205,6 +207,7 @@
           );
         })
         .join("");
+      return officials.length;
     });
   }
 

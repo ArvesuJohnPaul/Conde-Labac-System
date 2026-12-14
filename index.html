@@ -894,8 +894,15 @@
               The current elected officials serving Barangay Conde Labak.
             </p>
           </div>
-          <div class="officials-grid reveal" id="officials-grid">
-            <!-- populated from site config (js/site-config.js) -->
+          <!-- The grid doubles as the carousel's track. js/officials-carousel.js
+               turns it into a slow horizontal rotation when the barangay has
+               more officials than fit across the row; with three or fewer, or
+               when the visitor has asked for reduced motion, it is left as the
+               plain grid it has always been. -->
+          <div class="officials-viewport reveal" id="officials-viewport">
+            <div class="officials-grid" id="officials-grid">
+              <!-- populated from site config (js/site-config.js) -->
+            </div>
           </div>
         </div>
       </section>
@@ -1977,7 +1984,11 @@
         if (window.SiteConfig) {
           SiteConfig.renderAnnouncements("announcements-grid", 6);
           SiteConfig.renderHistory("history");
-          SiteConfig.renderOfficials("officials-grid");
+          // The carousel can only measure cards that exist, so it waits on
+          // the officials fetch rather than on DOMContentLoaded.
+          SiteConfig.renderOfficials("officials-grid").then(function () {
+            if (window.OfficialsCarousel) OfficialsCarousel.init();
+          });
         }
         paintAdvisory();
 
@@ -2394,5 +2405,6 @@
     <!-- The hero's dot grid, pushed around by the pointer. Landing page only
          (it looks for .hero and leaves quietly if there is none). -->
     <script defer src="js/hero-dots.js"></script>
+    <script defer src="js/officials-carousel.js"></script>
   </body>
 </html>
