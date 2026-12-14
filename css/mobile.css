@@ -1084,3 +1084,196 @@
     padding: var(--space-3);
   }
 }
+
+/* ═══════════════════════════════════════════════════
+   18 · GETTING TO THE DATA
+   ═══════════════════════════════════════════════════
+
+   Sections 1–17 made the phone layout correct: nothing off the right edge,
+   nothing under 44px, no page wider than the screen. What they did not make
+   it is dense, and the measurement that shows it is where the first record
+   of a list starts.
+
+   At 390x844, before this section:
+
+     Certificate Processing   first record at 671px   page 5,785px
+     Barangay Residency       first record at 741px   page 4,990px
+     Blotter / Incidents      first record at 479px   page 4,753px
+
+   Four fifths of the opening screen of Certificate Processing was furniture:
+   a page heading repeating what the topbar already says (72px), four KPI
+   cards that are mostly padding (164px), and a search box with two filter
+   dropdowns, always open, whether or not anyone is filtering (172px).
+
+   Nothing here shrinks a touch target. Section 6 is the floor and it stands;
+   the room comes from repetition, padding and things that did not need to be
+   on screen at rest. */
+
+@media (max-width: 768px) {
+  /* ── 18a · The page heading is already in the topbar ──────────────────
+     Every module page opens with <h2 class="page-title"> naming the page and
+     a <p class="page-desc"> explaining it — "Certificate Processing" under a
+     topbar that reads "Certificate Processing". 72px of a 844px screen to say
+     a thing twice.
+
+     js/pages/content.js:444 already left its own .page-header out for exactly
+     this reason. This generalises that decision to the other twelve pages
+     rather than editing each one.
+
+     Hidden the accessible way, not display:none. A screen reader is the one
+     reader for whom the heading is not a repeat — it is how you tell where
+     you are without seeing the topbar — so the element stays in the
+     accessibility tree and only leaves the screen.
+
+     NOTE for section 4: that section drops .topbar-subtitle on a phone and
+     its comment reasons that "every module page already prints its own full
+     title as an <h1> immediately below". After this rule it does not. The
+     title survives in .topbar-title, which section 4 clamps to two readable
+     lines; the description is the thing now given up on a phone, on the
+     grounds that it explains the page to someone seeing it for the first
+     time and is then read several hundred more times by staff who know. */
+  .page-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* ── 18b · A KPI card on its side ─────────────────────────────────────
+     Four cards, two across, each 68px tall to carry a 16px label over an
+     18px number: 148px of screen for four integers. Laid on its side — label
+     left, number right, sharing one baseline — the card is the height of one
+     line of text and the strip costs about a third less.
+
+     Two across, not one: at 366px a single column would be four 44px rows
+     plus gaps, which is taller than the two-row grid it replaced. */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .kpi-card {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .kpi-label {
+    margin-bottom: 0;
+    /* The label may use two lines ("Total Blotter Entries"); the number may
+       not be pushed off its own card. */
+    min-width: 0;
+  }
+
+  .kpi-value {
+    font-size: var(--text-xl);
+    flex: 0 0 auto;
+  }
+
+  /* The coloured rule across the top of each card is decoration that costs
+     nothing in height — it stays. The hover lift does not apply on a phone. */
+  .kpi-card:hover {
+    transform: none;
+  }
+}
+
+/* The toggle js/mobile.js inserts before a list's .gis-filter-row. It exists
+   at every width so the markup does not change across the breakpoint, and is
+   shown only where the row it controls can collapse. */
+.mobile-filter-toggle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* ── 18c · Filters, folded until wanted ───────────────────────────────
+     172px of search box and dropdowns at the top of Certificate Processing,
+     open whether or not anyone is filtering. Behind one 44px button instead.
+
+     The button says how many filters are set and a row with any of them set
+     opens itself (js/mobile.js), so a list that is short because of a filter
+     never hides the control that made it short. */
+  .mobile-filter-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: var(--space-3);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /* A caret that turns, so the button reads as a disclosure rather than a
+     filter that is itself switched on. */
+  .mobile-filter-toggle::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg) translate(-2px, -2px);
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+
+  .mobile-filter-toggle[aria-expanded="true"]::after {
+    transform: rotate(225deg) translate(-2px, -2px);
+  }
+
+  /* Filters are set: the button carries the accent so the state is visible
+     with the row shut. */
+  .mobile-filter-toggle.is-on {
+    border-color: var(--text-accent);
+    color: var(--text-accent);
+  }
+
+  .gis-filter-row.is-collapsed {
+    display: none;
+  }
+
+  /* ── 18d · The label gutter ───────────────────────────────────────────
+     Section 1 gives each stacked field a label column of minmax(5.5rem, 34%)
+     — 101px of a 390px screen, a quarter of the width, set in 11px uppercase
+     with 0.07em of tracking. The value gets what is left, and a long one
+     ("Certificate of Barangay Residency") wraps to a second line and makes
+     the record taller.
+
+     Section 1 records an attempt to fix this by narrowing the column to
+     4.5rem, which made the page 4% TALLER: "COMPLAINANT" and "DATE FILED"
+     broke across two lines and cost more than the column saved. That result
+     stands, and this is not a second go at it. What changes here is the
+     tracking — 0.07em is 0.77px on every character of an eleven-character
+     word, about 8px of the column's width spent on air between letters. At
+     0.03em the longest label still sets on one line in a column 12px
+     narrower, and those 12px, plus 4px off the gap, go to the value. */
+  .data-table td {
+    grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr);
+    gap: var(--space-2);
+    /* 4px above and below every field in a six-field record is 48px of the
+       card. Three is still a readable rhythm with the label/value contrast
+       doing the separating. */
+    padding: 3px 0;
+  }
+
+  .data-table td[data-label]::before {
+    letter-spacing: 0.03em;
+  }
+}

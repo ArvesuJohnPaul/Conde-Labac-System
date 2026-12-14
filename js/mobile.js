@@ -132,6 +132,93 @@
   // `busy`, and a callback that fires while it is set does nothing. The
   // microtask-deferred clear means the attribute mutations queued during the
   // pass are still swallowed when they arrive.
+
+  // ── The filter row, folded away until it is wanted ──────────────────────
+  //
+  // Every list page opens with .gis-filter-row: a search box and one or two
+  // dropdowns, always expanded. On Certificate Processing that is 172px of a
+  // 844px screen spent on controls nobody has touched yet, and it is part of
+  // why the first certificate in the queue began 671px down the page.
+  //
+  // On a phone the row collapses behind a single button. Two things keep that
+  // from hiding state: the button counts the filters that are actually set
+  // ("Filters - 2 set"), and a row that arrives with any filter already
+  // applied opens itself instead of hiding the reason the list looks short.
+  //
+  // Not the GIS page. Its .gis-filter-row is the map's own layer and building
+  // -type controls, and js/pages/gis.js requires it to stay the immediate
+  // previous sibling of .gis-map-embed. Inserting the button before the row
+  // would keep that true, but collapsing a map's controls is a different
+  // question from collapsing a list's filters, so the map is left alone.
+  var TOGGLE_CLASS = "mobile-filter-toggle";
+
+  function fieldsOf(row) {
+    return row.querySelectorAll("select, input[type=search], input[type=text], input:not([type])");
+  }
+
+  function activeCount(row) {
+    var f = fieldsOf(row);
+    var n = 0;
+    for (var i = 0; i < f.length; i++) {
+      var el = f[i];
+      if (el.tagName === "SELECT") {
+        // The first option is the "All ..." default on every one of these.
+        if (el.selectedIndex > 0) n++;
+      } else if (String(el.value || "").trim()) n++;
+    }
+    return n;
+  }
+
+  function sync(row, btn) {
+    var n = activeCount(row);
+    btn.textContent = n ? "Filters - " + n + " set" : "Filters";
+    btn.classList.toggle("is-on", n > 0);
+    // A filter that is set may not be hidden: the list is shorter because of
+    // it, and the control explaining that has to be on screen.
+    if (n > 0 && row.classList.contains("is-collapsed")) open(row, btn);
+  }
+
+  function open(row, btn) {
+    row.classList.remove("is-collapsed");
+    btn.setAttribute("aria-expanded", "true");
+  }
+
+  function setupFilterRow(row) {
+    if (row.getAttribute("data-mobile-filters")) return;
+    var next = row.nextElementSibling;
+    if (next && next.classList.contains("gis-map-embed")) return;
+    // The GIS page renders three skeleton pills before the engine fills them.
+    if (!fieldsOf(row).length) return;
+    row.setAttribute("data-mobile-filters", "1");
+    if (!row.id) row.id = "filters-" + Math.random().toString(36).slice(2, 9);
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = TOGGLE_CLASS;
+    btn.setAttribute("aria-controls", row.id);
+    btn.setAttribute("aria-expanded", "false");
+    row.classList.add("is-collapsed");
+    btn.addEventListener("click", function () {
+      var collapsed = row.classList.toggle("is-collapsed");
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    });
+    row.parentNode.insertBefore(btn, row);
+
+    // Typing in the search box or picking a status changes the count.
+    row.addEventListener("change", function () {
+      sync(row, btn);
+    });
+    row.addEventListener("input", function () {
+      sync(row, btn);
+    });
+    sync(row, btn);
+  }
+
+  function filterRows(root) {
+    var rows = (root || document).querySelectorAll(".gis-filter-row");
+    for (var i = 0; i < rows.length; i++) setupFilterRow(rows[i]);
+  }
+
   var busy = false;
   var queued = false;
   function pass(root) {
@@ -139,6 +226,7 @@
     busy = true;
     try {
       labelAll(root);
+      filterRows(root);
     } finally {
       Promise.resolve().then(function () {
         busy = false;
