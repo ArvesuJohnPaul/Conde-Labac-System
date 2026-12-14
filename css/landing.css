@@ -3710,26 +3710,53 @@ html:not(.is-visitor) .services-footnote {
 }
 
 /* ── The officials carousel ────────────────────────────────────────────
-   How many officials are on screen at once. js/officials-carousel.js reads
-   this rather than keeping its own copy of the breakpoints below, so the
-   number of cards it slides past always matches the number the grid shows.
-   The same value sizes each card when the row is rotating. */
+   How many officials are on screen at once, and how much of the two either
+   side of them shows at the edges. js/officials-carousel.js reads
+   --officials-visible rather than keeping its own copy of the breakpoints
+   further down this file, so the number of cards it slides past always
+   matches the number the row shows. The same value sizes each card. */
 .officials-viewport {
   --officials-visible: 3;
+  --officials-peek: 46px;
 }
 
-/* Only when the script has decided there is something to rotate. Without it
-   — three officials or fewer, or a visitor who asked for reduced motion —
-   the grid above is untouched. */
-.officials-viewport.is-carousel {
+.officials-carousel {
+  position: relative;
+}
+
+/* Everything below applies only once the script has decided there is
+   something to rotate. Without it — three officials or fewer, or a visitor
+   who asked for reduced motion — the grid is the plain one above, and the
+   arrows and "View all" are not shown at all. */
+.officials-carousel.is-carousel .officials-viewport {
+  /* The peek: the card before and the card after show in these two strips,
+     because overflow clips at the padding edge, not the content edge. */
+  padding: 12px var(--officials-peek);
+  /* The cards lift and cast a shadow on hover and overflow: hidden would
+     shave both off. Pay for the room vertically, then take it back. */
+  margin-block: -12px;
   overflow: hidden;
-  /* The cards lift and cast a shadow on hover, and overflow: hidden would
-     shave both off. Pay for the room, then take it back. */
-  padding: 12px 0;
-  margin: -12px 0;
+  /* …and the two strips fade out, so the neighbours read as "there is more
+     this way" rather than as two cards someone forgot to finish. A mask
+     rather than a gradient overlay: it fades to whatever is behind the
+     section, so it is right in both themes with nothing to keep in step. */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--officials-peek),
+    #000 calc(100% - var(--officials-peek)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--officials-peek),
+    #000 calc(100% - var(--officials-peek)),
+    transparent 100%
+  );
 }
 
-.officials-viewport.is-carousel .officials-grid {
+.officials-carousel.is-carousel .officials-grid {
   display: flex;
   flex-wrap: nowrap;
   /* The script sets the transition with its own duration; this is only the
@@ -3737,7 +3764,7 @@ html:not(.is-visitor) .services-footnote {
   will-change: transform;
 }
 
-.officials-viewport.is-carousel .official-card {
+.officials-carousel.is-carousel .official-card {
   flex: 0 0
     calc(
       (100% - (var(--officials-visible) - 1) * var(--space-5)) /
@@ -3745,6 +3772,169 @@ html:not(.is-visitor) .services-footnote {
     );
   /* A tall name must not stretch the row's other cards into odd heights. */
   align-self: stretch;
+}
+
+/* ── The arrows ───────────────────────────────────────────────────────
+   Hidden until the script turns the row into a carousel: a button that
+   cannot move anything is worse than no button. They sit over the faded
+   strips, which is the part of the row with nothing to read in it. */
+.officials-arrow {
+  display: none;
+}
+
+.officials-carousel.is-carousel .officials-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.officials-carousel.is-carousel .officials-arrow-prev {
+  left: 0;
+}
+
+.officials-carousel.is-carousel .officials-arrow-next {
+  right: 0;
+}
+
+.officials-carousel.is-carousel .officials-arrow:hover {
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+  transform: scale(1.06);
+}
+
+.officials-carousel.is-carousel .officials-arrow:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+}
+
+.officials-arrow i,
+.officials-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── View all ─────────────────────────────────────────────────────────
+   The carousel is for a visitor reading the page; this is for one looking
+   for a particular person and unwilling to wait for them to come round. */
+.officials-actions {
+  display: none;
+  justify-content: center;
+  margin-top: var(--space-6);
+}
+
+.officials-carousel.is-carousel ~ .officials-actions {
+  display: flex;
+}
+
+.officials-viewall {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+
+.officials-viewall:hover {
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+}
+
+.officials-viewall:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
+}
+
+.officials-viewall i,
+.officials-viewall svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ── The whole council, in the modal ──────────────────────────────────
+   A list rather than the card grid: the reader is looking someone up, and a
+   name per line is faster to scan than a wall of avatars. */
+.officials-all {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.officials-all-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.officials-all-item .official-avatar {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.officials-all-text {
+  min-width: 0;
+}
+
+.officials-all-name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  color: var(--text-primary);
+}
+
+.officials-all-role {
+  margin-top: 2px;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-accent);
+}
+
+.officials-all-desc {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .officials-all {
+    grid-template-columns: 1fr;
+  }
 }
 
 .official-card {
@@ -4272,6 +4462,7 @@ html {
 
   .officials-viewport {
     --officials-visible: 2;
+    --officials-peek: 36px;
   }
 
   .announcements-grid .announcement-card:first-child .announcement-title {
@@ -4336,6 +4527,7 @@ html {
 
   .officials-viewport {
     --officials-visible: 1;
+    --officials-peek: 28px;
   }
 
   .announcements-grid .announcement-card:first-child {

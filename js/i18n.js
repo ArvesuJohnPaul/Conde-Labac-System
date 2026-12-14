@@ -11,6 +11,7 @@
 //   <span data-i18n="announcements"></span>          → textContent
 //   <input data-i18n-placeholder="searchHint" />     → placeholder attribute
 //   <a data-i18n-title="helpSupport">                → title attribute
+//   <button data-i18n-aria-label="officialsNext">     → aria-label attribute
 // Then call L.apply() (done automatically on DOMContentLoaded and on change).
 //
 // Load after js/theme.js. Every page may load it; only pages with
@@ -173,6 +174,9 @@
 
     leadershipKicker: ["Leadership", "Pamunuan"],
     officialsTitle: ["Barangay Officials", "Mga Opisyal ng Barangay"],
+    officialsPrev: ["Previous officials", "Nakaraang mga opisyal"],
+    officialsNext: ["Next officials", "Susunod na mga opisyal"],
+    officialsViewAll: ["View all officials", "Tingnan ang lahat ng opisyal"],
     officialsDesc: [
       "The current elected officials serving Barangay Conde Labak.",
       "Ang mga kasalukuyang nahalal na opisyal na nagseserbisyo sa Barangay Conde Labak.",
@@ -743,6 +747,12 @@
     });
     scope.querySelectorAll("[data-i18n-title]").forEach(function (el) {
       el.setAttribute("title", t(el.getAttribute("data-i18n-title")));
+    });
+    // A control whose whole label is an icon has nothing for textContent to
+    // translate — the name a screen reader reads is the aria-label, so that
+    // has to be translated too (the officials carousel's arrows).
+    scope.querySelectorAll("[data-i18n-aria-label]").forEach(function (el) {
+      el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria-label")));
     });
     if (!root) {
       // Keep the document language in sync for screen readers and

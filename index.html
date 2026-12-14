@@ -898,11 +898,44 @@
                turns it into a slow horizontal rotation when the barangay has
                more officials than fit across the row; with three or fewer, or
                when the visitor has asked for reduced motion, it is left as the
-               plain grid it has always been. -->
-          <div class="officials-viewport reveal" id="officials-viewport">
-            <div class="officials-grid" id="officials-grid">
-              <!-- populated from site config (js/site-config.js) -->
+               plain grid it has always been and every control below stays
+               hidden, because there is nothing for them to do. -->
+          <div class="officials-carousel reveal" id="officials-carousel">
+            <button
+              type="button"
+              class="officials-arrow officials-arrow-prev"
+              id="officials-prev"
+              aria-controls="officials-grid"
+              aria-label="Previous officials"
+              data-i18n-aria-label="officialsPrev"
+              data-i18n-title="officialsPrev"
+              title="Previous officials"
+            >
+              <i data-icon="chevron-left"></i>
+            </button>
+            <div class="officials-viewport" id="officials-viewport">
+              <div class="officials-grid" id="officials-grid">
+                <!-- populated from site config (js/site-config.js) -->
+              </div>
             </div>
+            <button
+              type="button"
+              class="officials-arrow officials-arrow-next"
+              id="officials-next"
+              aria-controls="officials-grid"
+              aria-label="Next officials"
+              data-i18n-aria-label="officialsNext"
+              data-i18n-title="officialsNext"
+              title="Next officials"
+            >
+              <i data-icon="chevron-right"></i>
+            </button>
+          </div>
+          <div class="officials-actions" id="officials-actions">
+            <button type="button" class="officials-viewall" id="officials-viewall">
+              <span data-i18n="officialsViewAll">View all officials</span>
+              <i data-icon="arrow-right"></i>
+            </button>
           </div>
         </div>
       </section>
@@ -1386,6 +1419,43 @@
     </div>
 
     <!-- -- 4. FEEDBACK -- -->
+    <!-- --- ALL BARANGAY OFFICIALS --- -->
+    <!-- The carousel shows three at a time; this is the whole council at once,
+         for a resident who wants to find one particular person rather than
+         wait for them to come round. Opened and closed by
+         js/officials-carousel.js, which also fills the list from the same
+         fetch the carousel used, so it costs no second request.
+
+         Deliberately NOT routed through openServicePopup(): that asks a
+         visitor to sign in first, which is right for filing a report and
+         wrong for a list of names already printed on the page behind it. -->
+    <div
+      class="modal-backdrop"
+      id="modal-officials"
+      onclick="closeServiceModal('officials', event)"
+    >
+      <div class="modal-box modal-lg">
+        <div class="modal-header">
+          <div class="modal-title">
+            <div class="modal-title-icon"><i data-icon="users"></i></div>
+            <span data-i18n="officialsTitle">Barangay Officials</span>
+          </div>
+          <button
+            class="modal-close"
+            onclick="closeServiceModal('officials')"
+            aria-label="Close"
+          >
+            <i data-icon="x"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="officials-all" id="officials-all">
+            <!-- filled by js/officials-carousel.js -->
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div
       class="modal-backdrop"
       id="modal-feedback"
