@@ -26,9 +26,14 @@
 // the record — not a gate (SMS-HOTLINE-PLAN.md §5.3).
 (function () {
   // Longest edge of an uploaded photo. Enough to read an ID number; a 12-MP
-  // phone photo shrinks from ~4 MB to a few hundred KB, well under the 3 MB cap.
+  // phone photo shrinks from ~4 MB to a few hundred KB, far under the cap.
+  //
+  // The cap is really a backstop on this path, because shrinkPhoto() below
+  // redraws every photo at IMG_MAX_EDGE before it is sent — which is why ID
+  // photos were not the uploads failing in testing. It still tracks the
+  // server's FILE_MAX_BYTES so the two cannot disagree.
   const IMG_MAX_EDGE = 1600;
-  const IMG_MAX_BYTES = 3 * 1024 * 1024;
+  const IMG_MAX_BYTES = 25 * 1024 * 1024;
 
   const esc = (s) =>
     String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>

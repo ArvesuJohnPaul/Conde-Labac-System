@@ -16,9 +16,12 @@
 // Loaded after js/certificate-types.js.
 
 // Matches the server's own limits (routes/certificates.js) so a file that will
-// be refused is caught here instead, with a clearer message.
+// be refused is caught here instead, with a clearer message. Raised from 3 MB
+// to 25 MB: the file is sent exactly as the phone took it — nothing on this
+// path redraws it the way js/account-application.js does an ID photo — and a
+// current phone camera writes 4-12 MB a shot, so 3 MB refused most of them.
 const CERT_FILE_MIME = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
-const CERT_FILE_MAX_BYTES = 3 * 1024 * 1024;
+const CERT_FILE_MAX_BYTES = 25 * 1024 * 1024;
 
 function certFileSize(bytes) {
   return bytes >= 1048576
