@@ -1153,30 +1153,55 @@
      line of text and the strip costs about a third less.
 
      Two across, not one: at 366px a single column would be four 44px rows
-     plus gaps, which is taller than the two-row grid it replaced. */
+     plus gaps, which is taller than the two-row grid it replaced.
+
+     GRID, NOT FLEX — and that is the whole of this section's history. Laying
+     the card out with `display: flex` put label and number side by side, as
+     intended, and then put .kpi-trend — the caption under the number, which
+     most of these cards carry — beside them as a THIRD column. Measured at
+     390px on the dashboard: the label was squeezed to 46px and its text ran
+     23px past that (30px at 360px, 64px at 320px), where .kpi-card's own
+     `overflow: hidden` cut it off mid-word — "REGISTERE" against the number,
+     with "1,160 yet to claim an account" stacked four lines deep in the 53px
+     left over. Every one of the six dashboard cards was clipped that way.
+
+     A two-column grid says what flex could not: the label and the number
+     share row one, and the caption gets a row of its own across the full
+     width. A card with two captions (Active Incidents carries the SMS
+     recipient warning as a second one) puts them on rows three and four. A
+     card with none is still a single line of text tall, which is what this
+     section was for. */
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
 
   .kpi-card {
-    display: flex;
+    display: grid;
+    /* The number is sized by its digits and the label takes what is left.
+       minmax(0, 1fr) rather than 1fr so a long label wraps inside its column
+       instead of widening the track and pushing the number out of the card. */
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
     align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-3);
   }
 
   .kpi-label {
+    grid-column: 1;
     margin-bottom: 0;
-    /* The label may use two lines ("Total Blotter Entries"); the number may
-       not be pushed off its own card. */
-    min-width: 0;
   }
 
   .kpi-value {
+    grid-column: 2;
     font-size: var(--text-xl);
-    flex: 0 0 auto;
+  }
+
+  /* Full width, under both. 2px, not --space-2: the baseline alignment of the
+     row above already separates it. */
+  .kpi-trend {
+    grid-column: 1 / -1;
+    margin-top: 2px;
   }
 
   /* The coloured rule across the top of each card is decoration that costs
@@ -1186,68 +1211,48 @@
   }
 }
 
-/* The toggle js/mobile.js inserts before a list's .gis-filter-row. It exists
-   at every width so the markup does not change across the breakpoint, and is
-   shown only where the row it controls can collapse. */
-.mobile-filter-toggle {
-  display: none;
-}
-
 @media (max-width: 640px) {
-  /* ── 18c · Filters, folded until wanted ───────────────────────────────
-     172px of search box and dropdowns at the top of Certificate Processing,
-     open whether or not anyone is filtering. Behind one 44px button instead.
+  /* ── 18c · Filters, in the open ───────────────────────────────────────
+     This section used to fold the filter row behind a "Filters" button, to
+     save the 172px of search box and dropdowns that opens Certificate
+     Processing whether or not anyone is filtering. The saving was real and
+     the cost was worse: on a phone the row is the first thing a list page
+     shows, and behind a button it is the first thing nobody finds. Reported
+     from use — "in first use it is hard to find the filters".
 
-     The button says how many filters are set and a row with any of them set
-     opens itself (js/mobile.js), so a list that is short because of a filter
-     never hides the control that made it short. */
-  .mobile-filter-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    width: 100%;
-    min-height: 44px;
-    margin-bottom: var(--space-3);
-    padding: 0 var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: var(--text-sm);
-    font-weight: var(--weight-bold);
-    text-align: left;
-    cursor: pointer;
+     So the row is open again, and the height comes out of its shape instead.
+     A search box on a line of its own, dropdowns two to a line under it:
+
+       one per line (10rem basis, 240px cap)   4 lines   224px
+       two per line (8rem basis, no cap)       3 lines   172px
+
+     8rem is the basis that does it, and it is load-bearing in both
+     directions. A flex row wraps on the BASIS, not on the width an item
+     settles at, so with the 10rem the two 160px dropdowns measured 328px
+     against 310px of row and went one to a line — then each grew to the
+     240px cap, which is the 240px-wide dropdown in a 310px row that the
+     screenshot shows. At 8rem two fit (264px), and they share the line.
+
+     The cap goes because it is what kept the pair from filling the row.
+
+     Below about 340px two no longer fit, and the row returns to one per
+     line by itself: at 320px a half of the row is 116px and "All Categories"
+     needs 124px, so a two-up rule held by force would clip the text that
+     this change is about. The basis lets it fall back instead. */
+  .gis-filter-row > select,
+  .gis-filter-row > .gis-filter-select {
+    flex-basis: 8rem;
+    max-width: none;
   }
 
-  /* A caret that turns, so the button reads as a disclosure rather than a
-     filter that is itself switched on. */
-  .mobile-filter-toggle::after {
-    content: "";
-    flex: 0 0 auto;
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(45deg) translate(-2px, -2px);
-    transition: transform var(--duration-base) var(--ease-out);
-  }
-
-  .mobile-filter-toggle[aria-expanded="true"]::after {
-    transform: rotate(225deg) translate(-2px, -2px);
-  }
-
-  /* Filters are set: the button carries the accent so the state is visible
-     with the row shut. */
-  .mobile-filter-toggle.is-on {
-    border-color: var(--text-accent);
-    color: var(--text-accent);
-  }
-
-  .gis-filter-row.is-collapsed {
-    display: none;
-  }
+  /* Audit Logs puts a From and a To date beside its three dropdowns, and
+     those are labels rather than selects, so the rule above does not reach
+     them — they take a line each, which is why that page's filter row is
+     five lines deep now it is no longer folded away. Pairing them was tried
+     and does not work: .audit-date-input will not go below 161px, so a
+     161px input and a "From" in a 151px half-row clipped the label by 47px,
+     and at 320px the row came out SIX lines instead of five. A date field
+     needs a line. Audit keeps its 276px. */
 
   /* ── 18d · The label gutter ───────────────────────────────────────────
      Section 1 gives each stacked field a label column of minmax(5.5rem, 34%)
@@ -1275,5 +1280,63 @@
 
   .data-table td[data-label]::before {
     letter-spacing: 0.03em;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   19 · A CARD'S CONTROLS, ON ONE LINE
+   ═══════════════════════════════════════════════════
+
+   .gis-heat-controls inside a card header is the range / grouping / scope row
+   over Site Activity on the dashboard and Incident Activity on Analytics. It
+   wraps, and at 390px it wrapped to two lines 100px tall with "All activity"
+   and "View log" orphaned onto the second.
+
+   It cannot be made to fit on one line with its text intact, and the text is
+   the point — a dropdown reading "Last 3 mon…" is worse than a second row.
+   Measured at 390px, where the header gives the row 332px:
+
+     Last 3 months    126px   A <select> is as wide as its WIDEST option, not
+     By week          101px   its selected one, so the third is sized by
+     All activity     178px   "Staff & resident actions" — 69px of a pill
+     View log          47px   that reads "All activity".
+     ──────────────────────
+     with the gaps    476px
+
+   144px more than there is, and 214px more at 320px. Shrinking the pills far
+   enough to close that gap cuts the labels, which is the one thing ruled out.
+
+   So the row keeps its labels and scrolls sideways: one line, every control
+   at its own width, a swipe for the rest. No fade over the right edge — a
+   background on this row would paint BEHIND the pills, which are opaque, and
+   a sticky overlay would sit on top of "View log" at the end of the scroll.
+   The affordance is the third pill cut off by the card's edge, which is what
+   a chip row looks like on a phone anyway.
+
+   600px, not 640px, and that is deliberate: it is where system.css turns
+   .card-header into a column, which is what makes `width: 100%` below mean
+   "the card's width". Above it the header is still a row, the title is
+   beside the controls, and a row told to be 100% wide would push the title
+   out of the card. The first attempt here avoided the coupling with
+   `align-self: stretch` instead, and that silently did not work — the
+   stretched width resolved to 455px inside a 332px header, hanging 123px of
+   controls outside the card. An explicit percentage of a known containing
+   block is the thing that is actually load-bearing. */
+@media (max-width: 600px) {
+  .card-header .gis-heat-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    gap: var(--space-2);
+    /* The controls are rounded pills: without this the first one sits flush
+       against the edge once the row has been scrolled. */
+    scroll-padding-inline: var(--space-2);
+    scrollbar-width: thin;
+  }
+
+  /* Pills keep their own width — the whole point — rather than being shared
+     out across a row that is too narrow for them. */
+  .card-header .gis-heat-controls > * {
+    flex: 0 0 auto;
   }
 }
